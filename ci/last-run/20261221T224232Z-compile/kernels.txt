@@ -1,0 +1,70 @@
+kernels.bin: 131 kernels from chat_lab.cl, 412228 bytes of code
+In file included from /home/runner/work/stationai/stationai/shaders/chat3b.cl:4:
+In file included from /home/runner/work/stationai/stationai/shaders/dense_decoder.cl:18:
+/home/runner/work/stationai/stationai/shaders/prefill.h:358:20: error: use of undeclared identifier 'DK'
+  358 |     local float qs[DK], ks[DK];
+      |                    ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:358:28: error: use of undeclared identifier 'DK'
+  358 |     local float qs[DK], ks[DK];
+      |                            ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:361:22: error: use of undeclared identifier 'DK'
+  361 |     uint kd = n_kh * DK, vd = n_vh * DV;
+      |                      ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:361:38: error: use of undeclared identifier 'DV'
+  361 |     uint kd = n_kh * DK, vd = n_vh * DV;
+      |                                      ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:363:42: error: use of undeclared identifier 'DK'
+  363 |     global float* S = S_all + (ulong)h * DK * DV + (ulong)k0 * DV + vi;
+      |                                          ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:363:47: error: use of undeclared identifier 'DV'
+  363 |     global float* S = S_all + (ulong)h * DK * DV + (ulong)k0 * DV + vi;
+      |                                               ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:363:64: error: use of undeclared identifier 'DV'
+  363 |     global float* S = S_all + (ulong)h * DK * DV + (ulong)k0 * DV + vi;
+      |                                                                ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:366:56: error: use of undeclared identifier 'DV'
+  366 |     for (uint i = 0; i < 64; i++) st[i] = S[(ulong)i * DV];
+      |                                                        ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:367:50: error: use of undeclared identifier 'DV'
+  367 |     float Ah = A[h], dth = dt_bias[h], gwt = t < DV ? gw[t] : 0.0f;
+      |                                                  ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:370:53: error: use of undeclared identifier 'DV'
+  370 |         global const float* vin = xr + 2 * kd + h * DV;
+      |                                                     ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:373:38: error: use of undeclared identifier 'DK'
+  373 |         float val = t < DK ? xr[kh * DK + t] : xr[kd + kh * DK + (t - DK)];
+      |                                      ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:373:25: error: use of undeclared identifier 'DK'
+  373 |         float val = t < DK ? xr[kh * DK + t] : xr[kd + kh * DK + (t - DK)];
+      |                         ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:373:71: error: use of undeclared identifier 'DK'
+  373 |         float val = t < DK ? xr[kh * DK + t] : xr[kd + kh * DK + (t - DK)];
+      |                                                                       ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:373:61: error: use of undeclared identifier 'DK'
+  373 |         float val = t < DK ? xr[kh * DK + t] : xr[kd + kh * DK + (t - DK)];
+      |                                                             ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:381:17: error: use of undeclared identifier 'DK'
+  381 |         if (t < DK) qs[t] = val * nrm * 0.08838834764831845f;     // 1 / sqrt(128)
+      |                 ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:382:14: error: use of undeclared identifier 'ks'
+  382 |         else ks[t - DK] = val * nrm;
+      |              ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:382:21: error: use of undeclared identifier 'DK'
+  382 |         else ks[t - DK] = val * nrm;
+      |                     ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:394:27: error: use of undeclared identifier 'ks'
+  394 |             kv += st[i] * ks[k0 + i];
+      |                           ^
+/home/runner/work/stationai/stationai/shaders/prefill.h:403:22: error: use of undeclared identifier 'ks'
+  403 |             st[i] += ks[k0 + i] * delta;
+      |                      ^
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+20 errors generated.
+Traceback (most recent call last):
+  File "/home/runner/work/stationai/stationai/pc/export_kernels_3b.py", line 17, in <module>
+    export_chat.export_kernels("chat3b")
+  File "/home/runner/work/stationai/stationai/pc/export_chat.py", line 37, in export_kernels
+    subprocess.run(CLANG + ["-c", str(src), "-o", str(obj)], check=True)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/home/runner/work/stationai/stationai/toolchain/zig/zig', 'clang', '-x', 'cl', '-cl-std=CL1.2', '-cl-no-stdinc', '-target', 'amdgcn-amd-amdhsa', '-mcpu=bonaire', '-nogpulib', '-O3', '-ffast-math', '-Xclang', '-target-feature', '-Xclang', '-flat-for-global', '-Xclang', '-target-feature', '-Xclang', '-enable-ds128', '-c', '/home/runner/work/stationai/stationai/shaders/chat3b.cl', '-o', '/home/runner/work/stationai/stationai/shaders/chat3b.o']' returned non-zero exit status 1.
