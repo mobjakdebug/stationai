@@ -295,6 +295,51 @@ def write_index(meta, idx_out):
     print(f"  {idx_out / 'model.idx'}")
 
 
+def tokenizer(src, idx_out):
+    """tokenizer.bin (PTOK) out of the GGUF's own token list and merges.
+
+    The app's file holds, for every token id, the bytes the token stands for, whether it is special, and the merges
+    in rank order. The GGUF carries exactly that (in Qwen's byte-to-unicode alphabet), and -- the point -- in the same
+    order as the lm_head's rows: the tokenizer is the model's, not one rebuilt for it."""
+    from tokenizer_bin import bytes_to_unicode, compare, read
+    g = GGUF.open(str(src))
+    toks = g.meta.get("tokenizer.ggml.tokens") or []
+    merges = g.meta.get("tokenizer.ggml.merges") or []
+    types = g.meta.get("tokenizer.ggml.token_type") or []
+    pre = g.meta.get("tokenizer.ggml.pre")
+    if not toks:
+        raise SystemExit(f"{src}: no tokenizer.ggml.tokens in the metadata")
+    print(f"tokenizer: {len(toks)} tokens, {len(merges)} merges, pre-tokenizer {pre!r}")
+    enc, dec = bytes_to_unicode()
+    vocab = {t: i for i, t in enumerate(toks)}
+
+    def raw_of(s):
+        try:
+            return bytes(dec[c] for c in s)
+        except KeyError:                    # a special token, written as itself
+            return s.encode("utf-8")
+
+    raw = [raw_of(t) for t in toks]
+    special = [1 if (types[i] if i < len(types) else 1) in (3, 4) else 0 for i in range(len(toks))]
+    byte_id = [vocab[enc[b]] for b in range(256)]
+    mrec = []
+    for rank, mm in enumerate(merges):
+        text = mm if isinstance(mm, str) else mm.decode("utf-8")
+        a, b = text.split(" ")
+        if a not in vocab or b not in vocab or a + b not in vocab:
+            raise SystemExit(f"merge {rank} ({text!r}) names a token the vocabulary does not have")
+        mrec.append(struct.pack("<III", vocab[a], vocab[b], vocab[a + b]))
+    out = struct.pack("<4sII", b"PTOK", len(toks), len(mrec)) + struct.pack("<256I", *byte_id)
+    out += b"".join(struct.pack("<BH", special[i], len(raw[i])) + raw[i] for i in range(len(toks)))
+    out += b"".join(mrec)
+    idx_out.mkdir(parents=True, exist_ok=True)
+    path = idx_out / "tokenizer.bin"
+    path.write_bytes(out)
+    print(f"  {path}: {len(out)} bytes, {sum(special)} special tokens")
+    print(compare(read(path), toks, merges, types).text())
+    return 0
+
+
 def check(src, name):
     """Records against the source: the same rows, quantized the same way, byte for byte.
 
@@ -358,10 +403,10 @@ def check(src, name):
 
 def main():
     ap = argparse.ArgumentParser(description="A dense GGUF -> the app's dense weight file and index (PMDN)")
-    ap.add_argument("what", nargs="?", default="inspect", choices=["inspect", "convert", "check"])
+    ap.add_argument("what", nargs="?", default="inspect", choices=["inspect", "convert", "check", "tokenizer"])
     ap.add_argument("--gguf", default=DEFAULT_GGUF, help="a local GGUF or its URL")
     ap.add_argument("--name", default=DEFAULT_NAME)
-    ap.add_argument("--idx", default=str(IDX_OUT), help="where model.idx goes")
+    ap.add_argument("--idx", default=str(IDX_OUT), help="where model.idx goes (tokenizer: where tokenizer.bin goes)")
     ap.add_argument("--gate-up", default="q3s", choices=["q3s", "q4s"])
     a = ap.parse_args()
     if a.what == "inspect":
@@ -369,6 +414,8 @@ def main():
         return 0
     if a.what == "convert":
         return convert(a.gguf, a.name, Path(a.idx), a.gate_up)
+    if a.what == "tokenizer":
+        return tokenizer(a.gguf, Path(a.idx))
     return check(a.gguf, a.name)
 
 

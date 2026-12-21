@@ -69,9 +69,13 @@ jobs:
         run: |
           set -o pipefail
           python pc/dense_convert.py check --gguf "${{ inputs.gguf }}" --name "${{ inputs.dname }}" 2>&1 | tee -a dense.txt
+      - name: the tokenizer, out of the model's own token list (the lm_head's order)
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py tokenizer --gguf "${{ inputs.gguf }}" 2>&1 | tee -a dense.txt
       - name: what it came to
         run: |
-          { ls -l models/*.bin models/*.json chat/assets_3b/model.idx 2>&1
+          { ls -l models/*.bin models/*.json chat/assets_3b/model.idx chat/assets_3b/tokenizer.bin 2>&1
             du -sh models 2>&1
             sha256sum chat/assets_3b/model.idx models/*.json 2>&1; } | tee -a dense.txt
       - uses: actions/upload-artifact@v4
@@ -81,6 +85,7 @@ jobs:
           path: |
             dense.txt
             chat/assets_3b/model.idx
+            chat/assets_3b/tokenizer.bin
             models/*.json
       - name: publish the logs to the branch
         if: always()
