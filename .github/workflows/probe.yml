@@ -20,11 +20,89 @@ on:
         description: "repo:path of a small file to print as it is (space separated)"
         type: string
         default: "Nanbeige/Nanbeige4.3-3B:configuration_nanbeige.py"
+      gguf:
+        description: "the dense model's BF16 GGUF to convert (a URL or a path)"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf"
+      dname:
+        description: "the dense model's name (its file is models/<dname>.bin)"
+        type: string
+        default: "nanbeige-4.3-3b-dense"
+      gate_up:
+        description: "gate/up in q3s (3.5 bits) or q4s"
+        type: choice
+        options: [q3s, q4s]
+        default: q3s
 
 permissions:
   contents: write
 
 jobs:
+  dense:
+    name: a dense model, converted and checked
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: the converter's test (no network)
+        run: python tests/dense_convert_test.py 2>&1 | tee -a dense.txt
+      - name: what the model is
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py inspect --gguf "${{ inputs.gguf }}" 2>&1 | tee -a dense.txt
+      - uses: actions/cache@v4
+        id: weights
+        with:
+          path: models
+          key: dense-${{ inputs.dname }}-${{ hashFiles('pc/dense_convert.py', 'pc/q4.py', 'pc/q3.py', 'pc/ornith_convert.py') }}
+      - name: convert
+        if: steps.weights.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py convert --gguf "${{ inputs.gguf }}" --name "${{ inputs.dname }}" \
+            --gate-up "${{ inputs.gate_up }}" 2>&1 | tee -a dense.txt
+      - name: check against the source
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py check --gguf "${{ inputs.gguf }}" --name "${{ inputs.dname }}" 2>&1 | tee -a dense.txt
+      - name: what it came to
+        run: |
+          { ls -l models/*.bin models/*.json chat/assets_3b/model.idx 2>&1
+            du -sh models 2>&1
+            sha256sum chat/assets_3b/model.idx models/*.json 2>&1; } | tee -a dense.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dense-model-index
+          path: |
+            dense.txt
+            chat/assets_3b/model.idx
+            models/*.json
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-${{ github.job }}"
+          mkdir -p "$d"
+          [ -e dense.txt ] && cp -f dense.txt "$d"/
+          [ -e chat/assets_3b/model.idx ] && cp -f chat/assets_3b/model.idx "$d"/ || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d"
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (${{ github.job }})"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$BRANCH" || true
+            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git push -q origin "HEAD:$BRANCH" && break || sleep 10
+          done
+
   shapes:
     name: what shape are these models
     runs-on: ubuntu-latest
