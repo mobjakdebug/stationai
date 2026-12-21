@@ -28,6 +28,10 @@ on:
         description: "the dense model's name (its file is models/<dname>.bin)"
         type: string
         default: "nanbeige-4.3-3b-dense"
+      xgguf:
+        description: "another GGUF to inspect in the gguf job (a URL): its metadata and every tensor"
+        type: string
+        default: ""
       tj:
         description: "the model's tokenizer.json (a URL or a path): the token list plus the merge table the GGUF may lack"
         type: string
@@ -205,6 +209,12 @@ jobs:
           set -o pipefail
           python pc/ornith_convert.py inspect 2>&1 | tee inspect.txt
           python pc/ornith_check_layout.py 2>&1 | tee layout.txt
+      - name: inspect another GGUF (metadata and every tensor)
+        if: inputs.xgguf != ''
+        run: |
+          set -o pipefail
+          python .github/scripts/inspect_gguf.py "${{ inputs.xgguf }}" 2>&1 | tee -a inspect.txt
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
