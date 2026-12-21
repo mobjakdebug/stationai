@@ -83,12 +83,19 @@ jobs:
         run: |
           set -o pipefail
           python pc/export_kernels_9b.py 2>&1 | tail -20
+          python pc/export_kernels_3b.py 2>&1 | tail -20
 
       - name: compile without weights (this only proves the C code builds)
         run: |
           set -o pipefail
           python build_chat.py --no-package 2>&1 | tee compile.txt
           ls -l build/chat/ build/chat/pkg/ | head -30
+
+      - name: compile the 3B (the dense decoder, PMDN, TurboQuant at 128 dims)
+        run: |
+          set -o pipefail
+          python build_chat.py --3b --no-package 2>&1 | tee compile3b.txt
+          ls -l chat/assets_3b/ | head
 
       - name: keep the logs
         if: always()

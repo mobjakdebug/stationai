@@ -25,7 +25,11 @@
 #define DL_DIR "/data/models"
 #define DL_PICK "/data/station_model.txt"   // where the last download went, for the next start
 #define DL_LAST "/data/station_hf.txt"      // the repository typed last, offered again
+#if defined(GARLIC_3B)
+#define DL_DEFAULT_REPO "officialmobai/station-3b"   // what the downloader offers: the published model, ready to go
+#else
 #define DL_DEFAULT_REPO "officialmobai/station-9b"   // what the downloader offers: the published model, ready to go
+#endif
 #define DL_API "https://huggingface.co/api/models/%s/tree/main?recursive=1"
 #define DL_RESOLVE "https://huggingface.co/%s/resolve/main/%s"
 #define DL_MAX_FILES 24

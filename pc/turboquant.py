@@ -1,11 +1,11 @@
 """TurboQuant KV-cache format (Zandieh et al., arXiv 2504.19874, "TurboQuant_mse"): the reference in NumPy and the
 source of the shader constants.
 
-Per head vector x (256 dims; k after its RMS norm and RoPE, or v):
-  1. rotate: x' = H (s * x), H the 256-point Walsh-Hadamard matrix / 16 (orthonormal, symmetric), s fixed random
+Per head vector x (D dims: 256 for the 9B, 128 for the 3B; k after its RMS norm and RoPE, or v):
+  1. rotate: x' = H (s * x), H the D-point Walsh-Hadamard matrix / sqrt(D) (orthonormal, symmetric), s fixed random
      signs (SIGNS, the same for every layer and head). q is rotated the same way, so q' . k' = q . k; values stay
      rotated and the attention output is rotated back once: o = s * (H o').
-  2. each coordinate of x' / |x| is distributed like a coordinate of a random unit vector of R^256 (density
+  2. each coordinate of x' / |x| is distributed like a coordinate of a random unit vector of R^D (density
      ~ (1 - t^2)^((d-3)/2), close to N(0, 1/d)); scaled by sqrt(d) it gets the Lloyd-Max codebook of that
      distribution with 2^b levels (CODEBOOKS[b], no training, no calibration data).
   3. stored: b-bit indices + one float per vector, the scale |x| / sqrt(d) (or, with ls=True, the least-squares
@@ -15,7 +15,7 @@ Dequantized: x' ~ scale * c[idx], and x = s * (H x').
 
 import numpy as np
 
-D = 256
+D = 256          # the head size the tables below are for; use(d) switches (dense_decoder.cl builds for 128)
 
 
 def _lowbias32(x):
@@ -28,24 +28,20 @@ def _lowbias32(x):
     return x
 
 
-# Random signs: bit i of SIGN_WORDS[i // 32] set = sign -1 (shaders/attn.h has the same 8 words)
-_bits = (_lowbias32(np.arange(D) + 0x7A3C0000) >> 7) & 1
-SIGN_WORDS = [int(sum(int(_bits[32 * w + k]) << k for k in range(32))) for w in range(D // 32)]
-SIGNS = (1.0 - 2.0 * _bits).astype(np.float32)
+# Random signs: bit i of SIGN_WORDS[i // 32] set = sign -1 (shaders/attn.h has the same 8 words for 256, 4 for 128)
 
 
-def hadamard(n=D):
+def hadamard(n=None):
+    n = D if n is None else n
     h = np.array([[1.0]], np.float64)
     while h.shape[0] < n:
         h = np.block([[h, h], [h, -h]])
     return (h / np.sqrt(n)).astype(np.float32)
 
 
-H = hadamard()
-
-
-def _lloyd_max(bits, d=D, iters=3000):
+def _lloyd_max(bits, d=None, iters=3000):
     """Lloyd-Max levels for t = sqrt(d) * (a coordinate of a uniform unit vector in R^d)."""
+    d = D if d is None else d
     t = np.linspace(-np.sqrt(d) + 1e-9, np.sqrt(d) - 1e-9, 400001)
     p = np.exp((d - 3) / 2 * np.log1p(-t * t / d))
     p /= p.sum()
@@ -71,15 +67,33 @@ def _lloyd_max(bits, d=D, iters=3000):
     return c.astype(np.float32), mse
 
 
-CODEBOOKS, MSE = {}, {}
-for _b in (2, 3, 4):
-    CODEBOOKS[_b], MSE[_b] = _lloyd_max(_b)
-# The 4-bit levels the PS4 uses (chat/engine.c TQ_TABLE), frozen as float32 bit patterns
-_FROZEN4 = [0xc02d6e45, 0xc0039f58, 0xbfce1f1d, 0xbfa0262e, 0xbf705f2d, 0xbf2790a4, 0xbec60879, 0xbe030d12,
-            0x3e030d12, 0x3ec60879, 0x3f2790a4, 0x3f705f2d, 0x3fa0262e, 0x3fce1f1d, 0x40039f58, 0x402d6e45]
-_f4 = np.array(_FROZEN4, np.uint32).view(np.float32)
-assert np.max(np.abs(_f4 - CODEBOOKS[4])) < 1e-5, "codebook changed"
-CODEBOOKS[4] = _f4
+CODEBOOKS, MSE, SIGN_WORDS, SIGNS, H, _bits = {}, {}, [], None, None, None
+
+# The 4-bit levels the PS4's 256-dim kernels use (chat/engine.c TQ_TABLE), frozen as float32 bit patterns
+_FROZEN4_256 = [0xc02d6e45, 0xc0039f58, 0xbfce1f1d, 0xbfa0262e, 0xbf705f2d, 0xbf2790a4, 0xbec60879, 0xbe030d12,
+                0x3e030d12, 0x3ec60879, 0x3f2790a4, 0x3f705f2d, 0x3fa0262e, 0x3fce1f1d, 0x40039f58, 0x402d6e45]
+
+
+def use(d=256):
+    """Switch to heads of d dims. Everything here follows the head size: the sign bits (d of them), the Hadamard
+    transform, and the Lloyd-Max levels of a coordinate of a random unit vector in R^d."""
+    global D, _bits, SIGN_WORDS, SIGNS, H, CODEBOOKS, MSE
+    D = int(d)
+    _bits = (_lowbias32(np.arange(D) + 0x7A3C0000) >> 7) & 1
+    SIGN_WORDS = [int(sum(int(_bits[32 * w + k]) << k for k in range(32))) for w in range(D // 32)]
+    SIGNS = (1.0 - 2.0 * _bits).astype(np.float32)
+    H = hadamard(D)
+    CODEBOOKS, MSE = {}, {}
+    for _b in (2, 3, 4):
+        CODEBOOKS[_b], MSE[_b] = _lloyd_max(_b, D)
+    if D == 256:      # the shipped 256-dim kernels read exactly these
+        _f4 = np.array(_FROZEN4_256, np.uint32).view(np.float32)
+        assert np.max(np.abs(_f4 - CODEBOOKS[4])) < 1e-5, "codebook changed"
+        CODEBOOKS[4] = _f4
+    return D
+
+
+use(256)
 
 
 def boundaries(bits):
@@ -131,7 +145,8 @@ def pack_k(idx, scale):
             np.ascontiguousarray(scale.T, dtype=np.float32).tobytes())
 
 
-def unpack_k(data, ms, nkv, d=D):
+def unpack_k(data, ms, nkv, d=None):
+    d = D if d is None else d
     words = np.frombuffer(data[: nkv * d // 8 * ms * 4], np.uint32).reshape(nkv, d // 8, ms).transpose(2, 0, 1)
     idx = np.stack([(words >> (4 * k)) & 15 for k in range(8)], axis=-1).reshape(ms, nkv, d).astype(np.uint8)
     scale = np.frombuffer(data[nkv * d // 8 * ms * 4:][: nkv * ms * 4], np.float32).reshape(nkv, ms).T
@@ -145,7 +160,8 @@ def pack_v(idx, scale):
     return np.ascontiguousarray(b).tobytes() + np.ascontiguousarray(scale, dtype=np.float32).tobytes()
 
 
-def unpack_v(data, ms, nkv, d=D):
+def unpack_v(data, ms, nkv, d=None):
+    d = D if d is None else d
     b = np.frombuffer(data[: ms * nkv * d // 2], np.uint8).reshape(ms, nkv, d // 2)
     idx = np.stack([b & 15, b >> 4], axis=-1).reshape(ms, nkv, d)
     scale = np.frombuffer(data[ms * nkv * d // 2:][: ms * nkv * 4], np.float32).reshape(ms, nkv)
@@ -153,7 +169,8 @@ def unpack_v(data, ms, nkv, d=D):
 
 
 def table_words(bits=4):
-    """The 40 words the kernels read (shaders/attn_tq.h `tq`): levels, boundaries, 0, sign words."""
+    """The words the kernels read (shaders/attn_tq.h `tq`): 16 levels, 15 boundaries, 0, then the sign bits --
+    8 words for 256-dim heads, 4 for 128."""
     f = lambda a: [int(w) for w in np.asarray(a, np.float32).view(np.uint32)]
     return f(CODEBOOKS[bits]) + f(boundaries(bits)) + [0] + SIGN_WORDS
 
@@ -161,7 +178,7 @@ def table_words(bits=4):
 def c_table(bits=4):
     """C text for chat/engine.c (bit patterns, so the floats are exactly these)."""
     w = table_words(bits)
-    lines = [", ".join(f"0x{v:08x}u" for v in w[i:i + 8]) for i in range(0, 40, 8)]
+    lines = [", ".join(f"0x{v:08x}u" for v in w[i:i + 8]) for i in range(0, len(w), 8)]
     return "#define TQ_TABLE \\\n    " + ", \\\n    ".join(lines)
 
 

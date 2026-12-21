@@ -142,6 +142,14 @@ typedef struct {
     float eps, rope_theta;
     // Qwen3.5 (model.idx "PMQ5"): Gated DeltaNet shape, partial RoPE, which layers are full attention
     int qwen35;
+    // A dense model (model.idx "PMDN"): a plain GQA transformer with no q/k norm and no output gate, whose
+    // 22 blocks may run more than once (Nanbeige4.3-3B: twice), each pass with its own KV cache and
+    // output_norm on the residual stream between the passes (llama.cpp's nanbeige.cpp)
+    int pmdn;
+    uint32_t n_phys;              // the weight sets in the file (n_layers / n_loops)
+    uint32_t n_loops;             // how many times they run
+    uint32_t skip_loop_norm;      // 1: no output_norm between the passes
+    uint32_t head_pad;            // lm_head rows padded to a multiple of 128 (never sampled)
     uint32_t n_kh, n_vh, dk, dv, rope_dim, full_mask, im_start, im_end;
     uint32_t* layer_base;   // index in t[] of each layer's first tensor (attn_norm)
     int has_head;           // untied output head: the last tensor (Qwen3.5-9B), or the one before "ids"
