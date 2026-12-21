@@ -150,7 +150,7 @@ typedef struct {
     uint32_t n_loops;             // how many times they run
     uint32_t skip_loop_norm;      // 1: no output_norm between the passes
     uint32_t head_pad;            // lm_head rows padded to a multiple of 128 (never sampled)
-    uint32_t n_kh, n_vh, dk, dv, rope_dim, full_mask, im_start, im_end;
+    uint32_t n_kh, n_vh, dk, dv, rope_dim, full_mask, im_start, im_end, im_end_x;
     uint32_t* layer_base;   // index in t[] of each layer's first tensor (attn_norm)
     int has_head;           // untied output head: the last tensor (Qwen3.5-9B), or the one before "ids"
     uint32_t head_idx;      // index of lm_head in t[] (0 = tied to the embedding)

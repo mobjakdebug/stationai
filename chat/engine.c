@@ -293,7 +293,8 @@ static int load_index(Engine* e, const char* dir) {
         e->cpu_embed = (x[7] >> 1) & 1;
         vocab_map = (x[7] >> 2) & 1;   // lm_head trimmed, an "ids" record (row -> token id) after it
         rec0 = 224;
-    } else if (e->pmdn) {   // "<8I": n_loops, rope_dim, skip_loop_final_norm, head rows padded, 0, 0, bos, flags
+    } else if (e->pmdn) {   // "<8I": n_loops, rope_dim, skip_loop_final_norm, head rows padded, im_start, im_end,
+                            // bos, flags (bit 0: an lm_head of its own, 1: embedding rows in the file, 2: vocab map)
         uint32_t x[8];
         memcpy(x, d + 192, 32);
         e->n_phys = e->n_layers;
@@ -301,7 +302,8 @@ static int load_index(Engine* e, const char* dir) {
         e->rope_dim = x[1] ? x[1] : e->head_dim;
         e->skip_loop_norm = x[2];
         e->head_pad = x[3];
-        e->im_start = 0;                      // (no ChatML start token: the prompt is the tokenizer's own)
+        e->im_start = x[4];                   // (0: the app asks the tokenizer for <|im_start|>, see main.c)
+        e->im_end_x = x[5];
         e->full_mask = 0xFFFFFFFFu;
         e->has_head = x[7] & 1;
         e->cpu_embed = (x[7] >> 1) & 1;
@@ -313,7 +315,7 @@ static int load_index(Engine* e, const char* dir) {
         e->full_mask = 0xFFFFFFFFu;
         e->im_start = 151644;
     }
-    e->im_end = e->eos;
+    e->im_end = e->im_end_x ? e->im_end_x : e->eos;
     e->layer_base = calloc(e->n_layers, sizeof(uint32_t));
     for (uint32_t i = 0, b = 2; i < e->n_layers; i++) {   // full attention 8 tensors per layer, DeltaNet 10
         if (e->pmdn) {   // dense: attn_norm, mlp_norm, wqkv, wo, wgu, wdown; every pass reads them again

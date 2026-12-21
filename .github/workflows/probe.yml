@@ -52,8 +52,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install numpy
-      - name: the converter's test (no network)
-        run: python tests/dense_convert_test.py 2>&1 | tee -a dense.txt
+      - name: the converter's and the tokenizer's tests (no network)
+        run: |
+          set -o pipefail
+          python tests/dense_convert_test.py 2>&1 | tee -a dense.txt
+          python tests/ptok_test.py 2>&1 | tee -a dense.txt
+      - name: Hugging Face's tokenizers (the tokenizer step compares the ids with it)
+        if: inputs.tj != ''
+        run: pip install --quiet tokenizers || true
       - name: what the model is
         run: |
           set -o pipefail
@@ -101,6 +107,7 @@ jobs:
           mkdir -p "$d"
           [ -e dense.txt ] && cp -f dense.txt "$d"/
           [ -e chat/assets_3b/model.idx ] && cp -f chat/assets_3b/model.idx "$d"/ || true
+          [ -e chat/assets_3b/tokenizer.bin ] && cp -f chat/assets_3b/tokenizer.bin "$d"/ || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f "$d"

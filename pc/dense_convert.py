@@ -155,12 +155,22 @@ class Dense:
                              f"{nh} heads of {hd} and {nkv} kv heads")
         return np.concatenate([self.mat(r["q"]), self.mat(r["k"]), self.mat(r["v"])])
 
+    def special(self, names):
+        """The ids of tokens by their text (`<|im_start|>` and the like; 0 when the model has none)."""
+        toks = self.g.meta.get("tokenizer.ggml.tokens") or []
+        out = {}
+        for name in names:
+            out[name] = next((i for i, t in enumerate(toks) if t == name), 0)
+        return out
+
     def conference(self):
         return {"num_hidden_layers": self.layers, "hidden_size": self.hidden, "intermediate_size": self.inter,
                 "num_attention_heads": self.heads, "num_key_value_heads": self.kv, "head_dim": self.head_dim,
                 "vocab_size": self.vocab, "rms_norm_eps": self.eps, "rope_theta": self.theta,
                 "rope_dim": self.rope_dim, "n_loops": self.loops, "skip_loop_final_norm": self.skip_loop_norm,
-                "context_length": self.ctx, "bos": self.bos, "eos": self.eos, "tied_head": self.tied}
+                "context_length": self.ctx, "bos": self.bos, "eos": self.eos, "tied_head": self.tied,
+                **{"im_start": self.special(["<|im_start|>"])["<|im_start|>"],
+                   "im_end": self.special(["<|im_end|>"])["<|im_end|>"]}}
 
 
 def report(m):
@@ -170,6 +180,7 @@ def report(m):
           f"= {c['num_hidden_layers'] * c['n_loops']} passes, hidden {c['hidden_size']}, "
           f"{c['num_attention_heads']}/{c['num_key_value_heads']} heads of {c['head_dim']}, "
           f"ffn {c['intermediate_size']}, vocab {c['vocab_size']}")
+    print(f"chat template: <|im_start|> {c['im_start']}, <|im_end|> {c['im_end']}")
     print(f"rope {m.rope_dim} of {m.head_dim} dims, theta {c['rope_theta']:g}; "
           f"context {c['context_length']}; head {'tied to the embedding' if c['tied_head'] else 'its own matrix'}")
     q = (c["num_attention_heads"] + 2 * c["num_key_value_heads"]) * c["head_dim"]
@@ -285,8 +296,9 @@ def write_index(meta, idx_out):
                        c["intermediate_size"], c["num_attention_heads"], c["num_key_value_heads"], c["head_dim"],
                        c["vocab_size"], 8192, c["eos"], c["bos"], c["rms_norm_eps"], c["rope_theta"], path,
                        meta["gpu_size"], len(order))
+    # [4], [5]: the chat template's own tokens, by name (an app that has no <|im_start|> gets 0 and 0)
     head += struct.pack("<8I", c["n_loops"], c["rope_dim"], 1 if c["skip_loop_final_norm"] else 0,
-                        t["lm_head"].get("pad_rows", 0), 0, 0, c["bos"], flags)
+                        t["lm_head"].get("pad_rows", 0), c.get("im_start", 0), c.get("im_end", 0), c["bos"], flags)
     recs = [struct.pack("<QQIIQI", t[k]["offset"], t[k]["size"], t[k].get("rows", 0), t[k].get("cols", 0),
                         t[k].get("scales", 0), FMT.get(t[k].get("fmt"), 0)) for k in order]
     idx_out.mkdir(parents=True, exist_ok=True)
@@ -321,24 +333,29 @@ def tokenizer(src, idx_out, tj=""):
     reads a GGUF written for a tokenizer that is not llama.cpp's own."""
     from tokenizer_bin import bytes_to_unicode, compare, read
     if tj:
-        import export_chat
         import tempfile
+        import ptok
         d = Path(tj)
         if tj.startswith("http"):
-            d = Path(tempfile.mkdtemp())          # (export_tokenizer reads <dir>/tokenizer.json)
+            d = Path(tempfile.mkdtemp())
             _get(tj, d / "tokenizer.json")
-        export_chat.OUT = Path(idx_out)
+        tjf = d / "tokenizer.json" if d.is_dir() else d
+        out = Path(idx_out) / "tokenizer.bin"
         Path(idx_out).mkdir(parents=True, exist_ok=True)
-        export_chat.export_tokenizer(d)
-        path = Path(idx_out) / "tokenizer.bin"
-        tok = read(path)
-        print(f"  {path}: {tok.n_vocab} tokens, {tok.n_merges} merges")
+        mode, n, n_merges, lines = ptok.build(tjf, out)
+        for line in lines:
+            print(line)
         g = GGUF.open(str(src))
-        toks, merges = (g.meta.get("tokenizer.ggml.tokens") or []), []
-        types = g.meta.get("tokenizer.ggml.token_type") or []
-        if toks:
-            print(compare(tok, toks, merges, types).text())   # the same ids, token for token
-        return 0
+        toks = g.meta.get("tokenizer.ggml.tokens") or []
+        bad = 0
+        if toks and len(toks) != n:
+            print(f"  the index's vocabulary is {len(toks)} tokens, the tokenizer {n}: the lm_head's rows and the "
+                  f"token ids do not agree")
+            bad = 1
+        cl, ok = ptok.check(tjf, out)
+        for line in cl:
+            print(line)
+        return bad or (0 if ok else 1)
     g = GGUF.open(str(src))
     toks = g.meta.get("tokenizer.ggml.tokens") or []
     merges = g.meta.get("tokenizer.ggml.merges") or []

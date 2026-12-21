@@ -47,7 +47,40 @@ int tok_load(Tokenizer* t, const uint8_t* data, size_t size) {
             t->merged[h] = rd32(p + 8);
         }
     }
+    // character level: a byte table of 0xFFFFFFFE / 0xFFFFFFFF instead of 256 token ids
+    t->spm = t->byte_id[0] >= 0xFFFFFFFEu ? (t->byte_id[0] == 0xFFFFFFFFu ? 1 : 2) : 0;
+    if (t->spm) {
+        uint32_t cap = 1;
+        while (cap < t->n_vocab * 2) cap <<= 1;
+        t->cmask = cap - 1;
+        t->ckeys = calloc(cap, sizeof(uint64_t));
+        t->cids = malloc(cap * sizeof(uint32_t));
+        for (uint32_t i = 0; i < t->n_vocab; i++) {
+            uint64_t h = 0xCBF29CE484222325ull ^ (uint64_t)t->raw_len[i];
+            for (uint32_t k = 0; k < t->raw_len[i]; k++) h = (h ^ t->raw[i][k]) * 0x100000001B3ull;
+            uint64_t key = (h << 32 | t->raw_len[i]) + 1;
+            uint32_t at = (uint32_t)(h >> 40) & t->cmask;
+            while (t->ckeys[at] && t->ckeys[at] != key) at = (at + 1) & t->cmask;
+            if (!t->ckeys[at]) t->ckeys[at] = key, t->cids[at] = i;   // (the lower id wins a collision of bytes)
+        }
+        t->unk = 0;
+        for (uint32_t i = 0; i < t->n_vocab; i++)
+            if (t->raw_len[i] == 5 && !memcmp(t->raw[i], "<unk>", 5)) t->unk = i;
+    }
     return (size_t)(p - data) == size ? 0 : -2;
+}
+
+// The id of the token whose bytes are exactly these (a character of the text, or "▁").
+static uint32_t char_id(const Tokenizer* t, const uint8_t* s, int n) {
+    uint64_t h = 0xCBF29CE484222325ull ^ (uint64_t)n;
+    for (int k = 0; k < n; k++) h = (h ^ s[k]) * 0x100000001B3ull;
+    uint64_t key = (h << 32 | (uint64_t)n) + 1;
+    uint32_t at = (uint32_t)(h >> 40) & t->cmask;
+    while (t->ckeys[at]) {
+        if (t->ckeys[at] == key) return t->cids[at];
+        at = (at + 1) & t->cmask;
+    }
+    return t->unk;
 }
 
 static int find_merge(const Tokenizer* t, uint32_t a, uint32_t b, uint32_t* merged) {
@@ -171,11 +204,8 @@ static int pretoken(const uint8_t* s, int n, int i) {
     return l0;
 }
 
-static int bpe(const Tokenizer* t, const uint8_t* s, int n, uint32_t* out, int max) {
-    uint32_t buf[512];
-    if (n > 512) n = 512;
-    for (int i = 0; i < n; i++) buf[i] = t->byte_id[s[i]];
-    int len = n;
+// The merges over a run of ids (the same loop for both kinds of vocabulary).
+static int bpe_ids(const Tokenizer* t, uint32_t* buf, int len, uint32_t* out, int max) {
     for (;;) {
         int best = -1, best_i = -1;
         uint32_t best_id = 0, m;
@@ -197,9 +227,38 @@ static int bpe(const Tokenizer* t, const uint8_t* s, int n, uint32_t* out, int m
     return len;
 }
 
+static int bpe(const Tokenizer* t, const uint8_t* s, int n, uint32_t* out, int max) {
+    uint32_t buf[512];
+    if (n > 512) n = 512;
+    for (int i = 0; i < n; i++) buf[i] = t->byte_id[s[i]];
+    return bpe_ids(t, buf, n, out, max);
+}
+
+// Character level: the metaspace rule (a space is the "▁" token, and the text starts with one), then the merges over
+// the characters. No pre-tokenizer: a SentencePiece vocabulary is merged across whole words.
+#define SPM_BAR 3
+static int bpe_spm(const Tokenizer* t, const uint8_t* s, int n, uint32_t* out, int max) {
+    static const uint8_t bar[SPM_BAR] = {0xE2, 0x96, 0x81};
+    uint32_t buf[1024];
+    int len = 0;
+    if (t->spm == 1) buf[len++] = char_id(t, bar, SPM_BAR);
+    for (int i = 0; i < n && len < 1024;) {
+        int l = 1;
+        if (s[i] >= 0xF0) l = 4;
+        else if (s[i] >= 0xE0) l = 3;
+        else if (s[i] >= 0xC0) l = 2;
+        if (i + l > n) break;
+        if (l == 1 && s[i] == ' ') buf[len++] = char_id(t, bar, SPM_BAR);
+        else buf[len++] = char_id(t, s + i, l);
+        i += l;
+    }
+    return bpe_ids(t, buf, len, out, max);
+}
+
 int tok_encode(const Tokenizer* t, const char* utf8, uint32_t* out, int max) {
     const uint8_t* s = (const uint8_t*)utf8;
     int n = (int)strlen(utf8), i = 0, count = 0;
+    if (t->spm) return bpe_spm(t, s, n, out, max);
     while (i < n && count < max) {
         int l = pretoken(s, n, i);
         count += bpe(t, s + i, l, out + count, max - count);
@@ -208,8 +267,29 @@ int tok_encode(const Tokenizer* t, const char* utf8, uint32_t* out, int max) {
     return count;
 }
 
+int tok_find(const Tokenizer* t, const char* text) {
+    size_t n = strlen(text);
+    for (uint32_t i = 0; i < t->n_vocab; i++)
+        if (t->raw_len[i] == n && !memcmp(t->raw[i], text, n)) return (int)i;
+    return -1;
+}
+
+// (a character-level vocabulary writes a space as "▁": decoding turns it back into one, in a buffer of ours)
+static uint8_t piece_buf[4096];
+
 int tok_piece(const Tokenizer* t, uint32_t id, const uint8_t** bytes) {
     if (id >= t->n_vocab || t->special[id]) return 0;
     *bytes = t->raw[id];
-    return t->raw_len[id];
+    if (!t->spm) return t->raw_len[id];
+    int n = 0;
+    for (uint32_t i = 0; i < t->raw_len[id] && n + 1 < (int)sizeof(piece_buf); i++) {
+        if (i + 2 < t->raw_len[id] && t->raw[id][i] == 0xE2 && t->raw[id][i + 1] == 0x96 && t->raw[id][i + 2] == 0x81) {
+            piece_buf[n++] = ' ';
+            i += 2;
+        } else {
+            piece_buf[n++] = t->raw[id][i];
+        }
+    }
+    *bytes = piece_buf;
+    return n;
 }
