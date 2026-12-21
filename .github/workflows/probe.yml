@@ -16,6 +16,10 @@ on:
         description: "names to search the hub for (space separated)"
         type: string
         default: "SmolSwarm-9B Nanbeige4.3-3B"
+      raw:
+        description: "repo:path of a small file to print as it is (space separated)"
+        type: string
+        default: "Nanbeige/Nanbeige4.3-3B:configuration_nanbeige.py"
 
 permissions:
   contents: write
@@ -37,6 +41,7 @@ jobs:
         env:
           REPOS: ${{ inputs.repos }}
           FINDS: ${{ inputs.find }}
+          RAWS: ${{ inputs.raw }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           set -o pipefail
@@ -44,6 +49,9 @@ jobs:
           echo "probing: $repos" | tee shapes.txt
           for r in $repos; do
             python pc/probe_gguf.py "$r" 2>&1 | tee -a shapes.txt || echo "FAILED: $r" | tee -a shapes.txt
+          done
+          for rp in ${RAWS}; do
+            python pc/probe_gguf.py --raw "${rp%%:*}" "${rp#*:}" 2>&1 | tee -a shapes.txt || true
           done
           for q in ${FINDS:-SmolSwarm-9B Nanbeige4.3-3B}; do
             echo "" | tee -a shapes.txt

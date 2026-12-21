@@ -317,7 +317,14 @@ def main():
     ap.add_argument("--file", default="", help="only a .gguf whose name contains this (e.g. Q8_0)")
     ap.add_argument("--full", action="store_true", help="every tensor, not the shapes by role")
     ap.add_argument("--find", default="", help="search the model hub for this and list what it finds")
+    ap.add_argument("--raw", nargs=2, action="append", default=[], metavar=("REPO", "PATH"),
+                    help="print a small file of a repository as it is (a config script, a template)")
     args = ap.parse_args()
+    for repo, path in args.raw:
+        body = fetch(URL.format(repo=repo, path=path))
+        print(f"== {repo}:{path} ({len(body)} bytes) ==")
+        sys.stdout.write(body.decode("utf-8", "replace"))
+        print()
     if args.find:
         find(args.find)
         return 0
