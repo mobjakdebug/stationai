@@ -103,8 +103,17 @@ def check(tj_path, out_path):
     hf = Tokenizer.from_file(str(tj_path))
     t = read(out_path)
     lines, ok = [], True
+
+    def encode_hf(text):
+        """HF's ids for a string (the API differs between builds: encode, or encode_batch only)."""
+        if hasattr(hf, "encode"):
+            return hf.encode(text).ids
+        if hasattr(hf, "encode_batch"):
+            return hf.encode_batch([text])[0].ids
+        raise RuntimeError(f"{type(hf)} has neither encode nor encode_batch: {[a for a in dir(hf) if 'enc' in a]}")
+
     for s in SAMPLES:
-        want = hf.encode(s).ids
+        want = encode_hf(s)
         got = encode(t, s)
         same = want == got
         ok &= same

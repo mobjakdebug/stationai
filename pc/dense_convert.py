@@ -348,10 +348,13 @@ def tokenizer(src, idx_out, tj=""):
         g = GGUF.open(str(src))
         toks = g.meta.get("tokenizer.ggml.tokens") or []
         bad = 0
-        if toks and len(toks) != n:
-            print(f"  the index's vocabulary is {len(toks)} tokens, the tokenizer {n}: the lm_head's rows and the "
-                  f"token ids do not agree")
+        if toks and n > len(toks):
+            print(f"  the index's vocabulary is {len(toks)} tokens, the tokenizer {n}: the lm_head has no row for the "
+                  f"last {n - len(toks)} tokens")
             bad = 1
+        elif toks and n < len(toks):
+            print(f"  the vocabulary is {n} tokens; the lm_head has {len(toks) - n} rows past it (padding: no token "
+                  f"has those ids)")
         cl, ok = ptok.check(tjf, out)
         for line in cl:
             print(line)
