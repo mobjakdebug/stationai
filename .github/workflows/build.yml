@@ -100,6 +100,12 @@ jobs:
           python build_chat.py --3b --no-package 2>&1 | tee compile3b.txt
           ls -l chat/assets_3b/ | head
 
+      - name: compile the 9B Swarm -- SmolSwarm-9B, the same kernels, its own index
+        run: |
+          set -o pipefail
+          python build_chat.py --swarm --no-package 2>&1 | tee compile-swarm.txt
+          ls -l chat/assets_swarm/ | head
+
       - name: keep the logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -111,7 +117,7 @@ jobs:
       - name: say why it failed
         if: failure()
         run: |
-          for f in compile.txt compile3b.txt kernels.txt; do
+          for f in compile.txt compile3b.txt compile-swarm.txt kernels.txt; do
             [ -f "$f" ] || continue
             tail -c 4000 "$f" | sed 's/\\r//g' | while IFS= read -r line; do echo "::error title=compile::$line"; done
           done
