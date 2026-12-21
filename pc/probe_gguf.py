@@ -28,6 +28,7 @@ so a model that cannot run says so here, in seconds, rather than in a package.
 import argparse
 import json
 import os
+import struct
 import sys
 import urllib.request
 from pathlib import Path
@@ -59,6 +60,28 @@ def get(url, raw=False):
     with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=120) as r:
         body = r.read()
     return body if raw else json.loads(body)
+
+
+def get_range(url, off, n):
+    h = {"Range": f"bytes={off}-{off + n - 1}", "User-Agent": "station-ai-probe"}
+    if token():
+        h["Authorization"] = f"Bearer {token()}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=120) as r:
+        return r.read()
+
+
+def st_tensors(repo, path):
+    """A .safetensors file's tensor table: {name: (dtype, shape, nbytes)}, read from its header only."""
+    u = URL.format(repo=repo, path=path)
+    n, = struct.unpack("<Q", get_range(u, 0, 8))
+    js = json.loads(get_range(u, 8, n))
+    out = {}
+    for name, t in js.items():
+        if name == "__metadata__":
+            continue
+        a, b = t["data_offsets"]
+        out[name] = (t["dtype"], tuple(t["shape"]), b - a)
+    return out
 
 
 def repo_files(repo):
@@ -203,15 +226,26 @@ def report_hf(repo, files):
         elif k in DIM_KEYS or not isinstance(v, (dict, list)):
             print(f"  {k} = {fmt_num(v)}")
     c = cfg.get("text_config") or cfg
-    names, total = [], 0
-    for p, s in files:
-        if p.endswith(".safetensors.index.json"):
-            wm = get(URL.format(repo=repo, path=p))["weight_map"]
-            names = sorted(wm)
-            total = 0
-            break
-        if p.endswith(".safetensors"):
-            total += s
+    names, total, dtypes = [], 0, {}
+    shards = [p for p, _ in files if p.endswith(".safetensors")]
+    for p in shards:
+        if p.endswith(".index.json"):
+            continue
+        total += dict(files)[p]
+    idx = [p for p, _ in files if p.endswith(".safetensors.index.json")]
+    try:
+        if idx:
+            names = sorted(get(URL.format(repo=repo, path=idx[0]))["weight_map"])
+            big = max(shards, key=lambda p: dict(files)[p]) if shards else None
+        else:
+            big = max(shards, key=lambda p: dict(files)[p]) if shards else None
+        if big:
+            st = st_tensors(repo, big)
+            dtypes = {n: d for n, (d, _, _) in st.items()}
+            if not names:
+                names = sorted(st)
+    except Exception as ex:      # noqa: BLE001
+        print(f"  (tensor names not read: {ex.__class__.__name__}: {ex})")
     layers = int(c.get("num_hidden_layers") or 0)
     hidden = int(c.get("hidden_size") or 0)
     heads = int(c.get("num_attention_heads") or 0)
@@ -219,15 +253,21 @@ def report_hf(repo, files):
     klen = int(c.get("head_dim") or (hidden // heads if heads else 0))
     print(f"-- files -- {len(files)}: {', '.join(p for p, _ in files[:12])}"
           + (f", and {len(files) - 12} more" if len(files) > 12 else ""))
+    print(f"-- weights: {len(shards)} file(s), {total / 2**30:.1f} GiB"
+          + (f", dtypes {', '.join(sorted(set(dtypes.values())))}" if dtypes else "") + " --")
     if names:
         roles = {}
         for n in names:
             role = n.split(".", 3)[-1] if n.startswith("model.layers.") else n
-            roles.setdefault(role, 0)
-            roles[role] += 1
+            roles[role] = roles.get(role, 0) + 1
         print(f"-- tensors ({len(names)}) by role --")
         for role, n in sorted(roles.items()):
-            print(f"  {role:<34} {n:>3}x")
+            print(f"  {role:<34} {n:>3}x  {dtypes.get(next(k for k in names if k.endswith(role)), '')}" )
+        beyond = sorted({n.split(".")[2] for n in names
+                         if n.startswith("model.layers.") and n.split(".")[2].isdigit()
+                         and int(n.split(".")[2]) >= layers})
+        if beyond:
+            print(f"-- layers at or after {layers} (an MTP head or another stack): {beyond} --")
     tied = bool(c.get("tie_word_embeddings"))
     has_qkn = any("q_norm" in n for n in names) if names else bool(c.get("qk_norm"))
     n_exp = int(c.get("num_experts") or c.get("n_routed_experts") or 0)

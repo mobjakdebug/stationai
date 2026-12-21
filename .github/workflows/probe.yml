@@ -12,6 +12,10 @@ on:
         description: "models to look at (owner/name, space separated)"
         type: string
         default: "HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B"
+      find:
+        description: "names to search the hub for (space separated)"
+        type: string
+        default: "SmolSwarm-9B Nanbeige4.3-3B"
 
 permissions:
   contents: write
@@ -32,6 +36,7 @@ jobs:
       - name: ask the files
         env:
           REPOS: ${{ inputs.repos }}
+          FINDS: ${{ inputs.find }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           set -o pipefail
@@ -39,6 +44,11 @@ jobs:
           echo "probing: $repos" | tee shapes.txt
           for r in $repos; do
             python pc/probe_gguf.py "$r" 2>&1 | tee -a shapes.txt || echo "FAILED: $r" | tee -a shapes.txt
+          done
+          for q in ${FINDS:-SmolSwarm-9B Nanbeige4.3-3B}; do
+            echo "" | tee -a shapes.txt
+            echo "== hub search: $q ==" | tee -a shapes.txt
+            python pc/probe_gguf.py --find "$q" 2>&1 | tee -a shapes.txt || true
           done
       - uses: actions/upload-artifact@v4
         if: always()
