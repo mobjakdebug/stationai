@@ -30,6 +30,8 @@ import json
 import os
 import struct
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -53,21 +55,36 @@ def token():
     return os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or ""
 
 
-def get(url, raw=False):
+def fetch(url, headers=None, timeout=120, tries=6):
+    """One request, patient with the hub: a shared runner's address gets 429 (or a 5xx) often, and the answer
+    is worth a few seconds of waiting."""
     h = {"User-Agent": "station-ai-probe"}
     if token():
         h["Authorization"] = f"Bearer {token()}"
-    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=120) as r:
-        body = r.read()
+    h.update(headers or {})
+    wait = 3
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as ex:
+            if ex.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
+                raise
+            hint = ex.headers.get("Retry-After") if ex.headers else None
+            delay = int(hint) if hint and hint.isdigit() else wait
+            print(f"  ({ex.code} from the hub, waiting {delay}s)", file=sys.stderr)
+            time.sleep(delay)
+            wait = min(wait * 2, 60)
+    raise RuntimeError("unreachable")
+
+
+def get(url, raw=False):
+    body = fetch(url)
     return body if raw else json.loads(body)
 
 
 def get_range(url, off, n):
-    h = {"Range": f"bytes={off}-{off + n - 1}", "User-Agent": "station-ai-probe"}
-    if token():
-        h["Authorization"] = f"Bearer {token()}"
-    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=120) as r:
-        return r.read()
+    return fetch(url, {"Range": f"bytes={off}-{off + n - 1}"}, timeout=300)
 
 
 def st_tensors(repo, path):
