@@ -52,33 +52,55 @@ records, "<QQIIQI" each:  embed, final_norm, then per (physical) layer
 
 `wqkv` is `q | k | v` (8192 rows), `wgu` is `gate | up` (21504 rows) — one product each, as the 9B's are.
 
-## Next: the kernels and the engine
+## Done: the kernels and the engine
 
-**1. A dense kernel set (`shaders/dense.cl`)** — `chat.cl`'s matvec/rmsnorm/silu/sample kernels with the attention
-of `attn.h`, and:
+**The kernel set** (`shaders/dense_decoder.cl`, built into `chat/assets_3b/kernels.bin` by
+`pc/export_kernels_3b.py` from `shaders/chat3b.cl` = dense decoder + Parakeet + T3 + S3Gen, 123 kernels):
 
-* `ATTN_NO_QK_NORM` (that macro exists in `attn.h` already: "for models without RMS norm on q and k (Llama)");
-* `HEAD_DIM 128`, `ROPE_DIM 128`, `MAX_SEQ 8192`;
-* `GQ_MAX 8` (48/8 = 6 heads share a kv head; the kernels go up to 4 today);
-* TurboQuant at **128 dims**: `TQ_D` becomes `HEAD_DIM` (16 words of nibbles instead of 32), the 128-point
-  Walsh-Hadamard in 64 threads (two 32-strides instead of four), and a level table re-derived for d = 128
-  (`pc/turboquant.py` has `D = 256`; the Lloyd-Max levels of a coordinate of a random unit vector depend on d, and
-  so do the sign words: 4 of them, not 8).
+* `HEAD_DIM 128`, `ROPE_DIM 128`, `MAX_SEQ 8192`, `ATTN_NO_QK_NORM`, `GQ_MAX 8` (48 q heads / 8 kv = 6, the
+  kernels hold up to 8);
+* `attn.h`'s `GQ_MAX` is a default now (`#ifndef`), and `attn_tq.h` is written for any head size: `TQ_D` is
+  `HEAD_DIM`, a thread holds `TQ_D / 64` dimensions of a head (2 at 128, 4 at 256), the rotation does one stride in
+  the thread at 128 and two at 256, the value pass reads `TQ_D / 4` ushorts of a (position, kv head), and the two
+  waves a head of 128 does not fill carry value positions only. The 9B's inclusion is arithmetic-identical;
+* `SPEC_NO_DELTA`: the Gated DeltaNet row / state kernels of `prefill.h` and `spec.h` belong to the hybrid decoder
+  (`DK`, `DV`) and are left out; the batched prompt kernels are in;
+* `tq_stride_v2` is the marker the engine looks for before it allows more than 8192 positions.
 
-**2. The engine (`chat/engine.c`)** — a dense engine, separate from the Qwen3.5 hybrid one:
+**The engine** (`chat/engine.c`, index format **PMDN**):
 
-* **roles by offset, not by magic numbers**: `wqkv` at `b+2`, `wo` at `b+3`, `wgu` at `b+4`, `wdown` at `b+5`
-  (the hybrid has 6 or 8 records per layer; a dense PMDN layer has 6);
-* **loops**: 44 passes over 22 weight sets, pass `p` reading layer `(p % 22)`'s weights and writing cache `p`;
-  between passes, `output_norm` on the residual stream;
-* **no output gate** (the hybrid multiplies attention by `sigmoid(gate)`; this model has none);
-* the prefill path (`shaders/prefill.h`) for the dense case: it exists for the hybrid only today.
+* the index's `"<8I"` extension: `n_loops`, `rope_dim`, `skip_loop_final_norm`, the lm_head's padding rows,
+  `<|im_start|>`, `<|im_end|>`, `bos`, flags (bit 0 an lm_head of its own, bit 1 embedding rows in the file);
+* **roles by offset**: `attn_norm`, `mlp_norm`, `wqkv`, `wo`, `wgu`, `wdown` at `layer_base + 0..5`, and
+  `layer_base[i] = 2 + 6 * (i % 22)`; 44 passes, each with its own cache, `output_norm` on the residual stream
+  between the passes (llama.cpp's `nanbeige.cpp` does the same, and `skip_loop_final_norm` turns it off);
+* `FULL(e, i)` is 1 for every dense pass, the decode step and the batched prompt both take their records from the
+  roles above, and prefill is on (it needs the matrix / norm / silu row kernels, not the DeltaNet ones);
+* **context**: `context_alloc` sizes blocks of 8192 positions per layer — 44 of them, 392 MB each.
 
-**3. The tokenizer** — `tokenizer.bin` from the GGUF's own `tokenizer.ggml.tokens` / `merges` (166144 tokens,
-byte-level BPE, `pre` = default) instead of Qwen3.5's.
+**The tokenizer** (`pc/ptok.py`, `chat/tokenizer.c`): Nanbeige's vocabulary is **not** Qwen's. It is a
+SentencePiece-style BPE: `tokenizer.json` says `model.type BPE`, `byte_fallback true`, `unk <unk>`, and a
+**Metaspace** pre-tokenizer (`replacement ▁`, `prepend_scheme first`, `split false`) — 166 107 tokens, 296 888
+merges, 10 special. A space is written `▁` and the text starts with one; the starting symbols are the *characters*,
+each looked up by its bytes; a character the vocabulary lacks becomes its bytes' `<0xNN>` tokens. The app's encoder
+has a second, character-level path for that (`tokenizer.bin`'s byte table holds `0xFFFFFFFF` instead of 256 ids,
+which is how it is recognised), and decoding turns `▁` back into a space and `<0xNN>` into its byte.
+`<|im_start|>` is 166100 and `<|im_end|>` 166101 — in the index, and found by name in the tokenizer if an index
+does not say.
 
-**4. The app** — a third build of `build_chat.py` (`--3b`): its own title id and content id, `chat/assets_3b`,
-`/data/nanbeige-4.3-3b-dense.bin` in the downloader's file list, its own HF repository for the weights.
+**The app**: `python build_chat.py --3b` — Station AI 3B, `STAI00002`,
+`IV0000-STAI00002_00-STATIONAI0000003`, `chat/assets_3b`, weights `/data/nanbeige-4.3-3b-dense.bin`, downloader
+repository `officialmobai/station-3b`. The 9B and the 3B install side by side.
+
+## What is verified, and what is not
+
+* the conversion, record by record (`pc/dense_convert.py check`: 15 records, 0 wrong) and the whole app compiles for
+  both builds (kernels.bin 131 and 123 kernels) — CI `build.yml`;
+* the tokenizer: `tests/ptok_test.py` and `tests/tok_encode_test.c` hold the same ids in Python and C for both kinds
+  of vocabulary; the file's tokens are compared with the GGUF's own list, id by id, in the probe run;
+* **not yet on a console**: tokens per second, the 128-dim TurboQuant against `pc/turboquant.py`'s numbers, and the
+  loop bookkeeping of a batched prompt (the check: one token repeated 200 times, prompt in batches against prompt
+  token by token).
 
 ## Memory, and what it buys
 
@@ -98,11 +120,11 @@ it down until the cache itself starts to cost traffic.
 
 ## Risks
 
-* **6 heads per kv head**: `GQ_MAX` 8 costs registers in `attn_part`; if occupancy drops, split a group over two
-  waves instead.
+* **6 heads per kv head**: `GQ_MAX` 8 costs registers in `attn_part_tq` (`qd` 4 KB, `acc` 16 KB of LDS at 128),
+  which the 9B's 8-wave version did at 256; if occupancy drops, split a group over two waves instead.
 * **44 caches**: the engine's per-layer allocation table must carry 44 entries (the 9B has 32) — fine, but the
   "lend a block to S3Gen" logic has to leave the second pass alone.
-* **The level table at d = 128** is new mathematics for this app: a regression test against `pc/turboquant.py`'s
-  `quantize`/`dequantize` on real heads is the gate before a package.
+* **The level table at d = 128** is new mathematics for this app (36 words, MSE 0.00931 at 4 bits): a regression
+  test against `pc/turboquant.py`'s `quantize`/`dequantize` on real heads is the gate before a package.
 * **Loops in prefill**: batching the prompt is where the loop bookkeeping is easiest to get wrong; the check is a
   prompt of one token repeated 200 times and the same prompt token by token.
