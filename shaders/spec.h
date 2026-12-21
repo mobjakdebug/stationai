@@ -430,6 +430,8 @@ void spec_accept(global const float* restrict L, uint ldl, uint nv, global const
     }
 }
 
+// (A dense decoder -- Nanbeige, dense_decoder.cl -- has no DeltaNet layers: it defines SPEC_NO_DELTA.)
+#ifndef SPEC_NO_DELTA
 // The Gated DeltaNet pieces of a verification: conv_silu_rows / delta_rows (prefill.h) that do not store the state
 // (the old one stays for the commit), the conv's raw inputs kept in raw [rows][n]; then, once the number of tokens
 // accepted is known (*count, written by spec_accept), the state moved forward by those tokens only.
@@ -548,6 +550,8 @@ void delta_rows_v(global const float* x, global const float* A, global const flo
         for (uint i = 0; i < 64; i++) S[(ulong)i * DV] = st[i];
     }
 }
+
+#endif
 
 // dst[i] = src[i] for i < n, unless the gate is set (copy_f32 for the draft chain).
 kernel __attribute__((reqd_work_group_size(256, 1, 1)))
