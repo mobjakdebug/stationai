@@ -65,7 +65,7 @@ jobs:
       - name: the tokenizer of the 9B is this model's (Qwen3.5's vocabulary) -- against the GGUF's own list
         run: |
           set -o pipefail
-          python .github/scripts/tok_compare.py "${{ inputs.swarm_gguf }}" chat/assets_9b/tokenizer.bin 2>&1 | tee -a swarm.txt
+          python .github/scripts/tok_compare.py "${{ inputs.swarm_gguf }}" chat/assets/tokenizer.bin 2>&1 | tee -a swarm.txt
       - uses: actions/cache@v4
         id: weights
         with:
