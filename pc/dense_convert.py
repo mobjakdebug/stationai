@@ -295,13 +295,47 @@ def write_index(meta, idx_out):
     print(f"  {idx_out / 'model.idx'}")
 
 
-def tokenizer(src, idx_out):
-    """tokenizer.bin (PTOK) out of the GGUF's own token list and merges.
+def _get(url, dest):
+    """A small file from the hub (tokenizer.json: a few MiB), with a retry."""
+    import urllib.request
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and dest.stat().st_size:
+        return dest
+    for i in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                dest.write_bytes(r.read())
+            return dest
+        except Exception as err:                       # noqa: BLE001 (a 429 from the hub is the usual one)
+            print(f"  {url}: {err} (try {i + 1})")
+            time.sleep(5 * (i + 1))
+    raise SystemExit(f"could not fetch {url}")
 
-    The app's file holds, for every token id, the bytes the token stands for, whether it is special, and the merges
-    in rank order. The GGUF carries exactly that (in Qwen's byte-to-unicode alphabet), and -- the point -- in the same
-    order as the lm_head's rows: the tokenizer is the model's, not one rebuilt for it."""
+
+def tokenizer(src, idx_out, tj=""):
+    """tokenizer.bin (PTOK): the model's own token list, in the lm_head's order.
+
+    The app's file holds, for every token id, the bytes the token stands for, whether it is special, and the merges in
+    rank order. Two sources: the GGUF's metadata (tokens, merges, types -- a byte-level BPE vocabulary, written in
+    Qwen's byte-to-unicode alphabet), or the hub's tokenizer.json when the GGUF carries no merge table (`--tj`), which
+    reads a GGUF written for a tokenizer that is not llama.cpp's own."""
     from tokenizer_bin import bytes_to_unicode, compare, read
+    if tj:
+        import export_chat
+        tj_file = _get(tj, MODELS / "nanbeige-tokenizer.json") if tj.startswith("http") else Path(tj)
+        d = tj_file.parent if tj_file.name == "tokenizer.json" else tj_file
+        export_chat.OUT = Path(idx_out)
+        Path(idx_out).mkdir(parents=True, exist_ok=True)
+        export_chat.export_tokenizer(d)
+        path = Path(idx_out) / "tokenizer.bin"
+        tok = read(path)
+        print(f"  {path}: {tok.n_vocab} tokens, {tok.n_merges} merges")
+        g = GGUF.open(str(src))
+        toks, merges = (g.meta.get("tokenizer.ggml.tokens") or []), []
+        types = g.meta.get("tokenizer.ggml.token_type") or []
+        if toks:
+            print(compare(tok, toks, merges, types).text())   # the same ids, token for token
+        return 0
     g = GGUF.open(str(src))
     toks = g.meta.get("tokenizer.ggml.tokens") or []
     merges = g.meta.get("tokenizer.ggml.merges") or []
@@ -310,6 +344,8 @@ def tokenizer(src, idx_out):
     if not toks:
         raise SystemExit(f"{src}: no tokenizer.ggml.tokens in the metadata")
     print(f"tokenizer: {len(toks)} tokens, {len(merges)} merges, pre-tokenizer {pre!r}")
+    if not merges:
+        print("  no merge table in the GGUF: --tj <the hub's tokenizer.json> builds it from there")
     enc, dec = bytes_to_unicode()
     vocab = {t: i for i, t in enumerate(toks)}
 
@@ -321,7 +357,12 @@ def tokenizer(src, idx_out):
 
     raw = [raw_of(t) for t in toks]
     special = [1 if (types[i] if i < len(types) else 1) in (3, 4) else 0 for i in range(len(toks))]
-    byte_id = [vocab[enc[b]] for b in range(256)]
+    by_bytes = {r: i for i, r in enumerate(raw) if len(r) == 1}
+    missing = [b for b in range(256) if bytes([b]) not in by_bytes]
+    if missing:
+        raise SystemExit(f"{src}: the vocabulary has no token for bytes {missing[:8]} -- not a byte-level BPE "
+                         f"(pass --tj with the hub's tokenizer.json)")
+    byte_id = [by_bytes[bytes([b])] for b in range(256)]
     mrec = []
     for rank, mm in enumerate(merges):
         text = mm if isinstance(mm, str) else mm.decode("utf-8")
@@ -408,6 +449,7 @@ def main():
     ap.add_argument("--name", default=DEFAULT_NAME)
     ap.add_argument("--idx", default=str(IDX_OUT), help="where model.idx goes (tokenizer: where tokenizer.bin goes)")
     ap.add_argument("--gate-up", default="q3s", choices=["q3s", "q4s"])
+    ap.add_argument("--tj", default="", help="tokenizer: a tokenizer.json (URL or path) instead of the GGUF's list")
     a = ap.parse_args()
     if a.what == "inspect":
         report(Dense(a.gguf))
@@ -415,7 +457,7 @@ def main():
     if a.what == "convert":
         return convert(a.gguf, a.name, Path(a.idx), a.gate_up)
     if a.what == "tokenizer":
-        return tokenizer(a.gguf, Path(a.idx))
+        return tokenizer(a.gguf, Path(a.idx), a.tj)
     return check(a.gguf, a.name)
 
 
