@@ -175,7 +175,7 @@ void attn_part_tq(global const float* q, global const uint* kcache, global const
     BARRIER();
 
     float a[GQ_MAX] = {0.0f, 0.0f, 0.0f, 0.0f};
-    if (lane < cnt) {
+    if (lane < cnt && wv * 64 < TQ_D) {   // (a head of 128 fills two waves; the other two only carry v positions)
         global const uint* k = kcache + ((ulong)kv * TQ_WORDS + wv * 8) * TQ_SEQ + lp0 + lane;
         uint wd[8];
 #pragma unroll

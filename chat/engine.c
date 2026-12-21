@@ -243,13 +243,15 @@ static int load_kernels(Engine* e, const char* dir) {
     static const char* pf_names[7] = {"mm_q4i_rows", "mm_q3i_rows", "rmsnorm_rows", "silu_mul_rows",
                                       "mul_sigmoid_rows", "conv_silu_rows", "delta_rows"};
     const GpuKernel** pf_k[7] = {&e->k_mm4r, &e->k_mm3r, &e->k_rmsr, &e->k_silur, &e->k_sigr, &e->k_convr, &e->k_deltar};
-    e->pf = e->qwen35 && (e->cpu_embed || e->k_embed);
+    e->pf = (e->qwen35 || e->pmdn) && (e->cpu_embed || e->k_embed);
     for (int j = 0; j < 7; j++) {
         *pf_k[j] = NULL;
         for (int i = 0; i < e->nk; i++)
             if (!strcmp(e->k[i].name, pf_names[j])) *pf_k[j] = &e->k[i];
         if (!*pf_k[j]) e->pf = 0;
     }
+    if (e->pmdn)   // a dense pass: the matrix, norm and silu rows; its layers have no conv / delta rule
+        e->pf = e->k_mm4r && e->k_mm3r && e->k_rmsr && e->k_silur && (e->cpu_embed || e->k_embed);
     {   // /data/garlic_pf.txt = 0: the prompt token by token again, without rebuilding (the 16K context stays)
         size_t fs;
         char* sw = (char*)read_file("/data/garlic_pf.txt", &fs);
@@ -589,11 +591,14 @@ int engine_init(Engine* e, const char* dir, ProgressFn progress, void* user) {
     e->history = gpu_alloc(e, 4096 * 4);
     // the batched prompt: q4i / q3i matrices (rows in tiles of 64), and PF_ROWS rows of each buffer (5.8 MiB for the 9B)
     uint64_t pf_wa = 0, pf_wh = 0;
+    // the four matrices of a pass, by role: wqkv, wo, wgu, wdown -- dense at b + 2, the hybrid's full-attention
+    // layers at b + 4 (q_norm, k_norm first) and its DeltaNet layers at b + 2, 7, 8, 9 (w_in, wout, wgu, wdown)
+    static const uint32_t role_ho[2][4] = {{4, 5, 6, 7}, {2, 7, 8, 9}}, role_dn[4] = {2, 3, 4, 5};
     for (uint32_t i = 0; e->pf && i < e->n_layers; i++) {
         uint32_t b = e->layer_base[i], full = FULL(e, i);
-        uint32_t m[4] = {b + (full ? 4 : 2), b + (full ? 5 : 7), b + (full ? 6 : 8), b + (full ? 7 : 9)};
+        const uint32_t* m = e->pmdn ? role_dn : role_ho[full];
         for (int j = 0; j < 4; j++) {
-            const Tensor* t = &e->t[m[j]];
+            const Tensor* t = &e->t[b + m[j]];
             int sw = t->fmt == 6 || t->fmt == 8;
             if ((t->fmt != 3 && t->fmt != 5 && !sw) || t->rows % (sw ? 128 : 64) || t->cols % 32)
                 e->pf = 0;
@@ -1035,7 +1040,10 @@ static void prefill(Engine* e, uint64_t stage, const uint32_t* tokens, uint32_t 
     for (uint32_t i = 0; i < e->n_layers; i++) {
         uint32_t b = e->layer_base[i];
         int full = FULL(e, i);
-        uint32_t mlp = b + (full ? 6 : 8);
+        // a dense pass reads owners at b + 2 (wqkv) and b + 4 (wgu); the hybrid's full-attention layers have two
+        // norm records first, its DeltaNet layers the eight (w_in .. wout)
+        uint32_t mix = e->pmdn ? b + 2 : (full ? b + 4 : b + 2);
+        uint32_t mlp = e->pmdn ? b + 4 : (full ? b + 6 : b + 8);
         uint64_t kc = e->kc[i], vc = e->vc[i];
         dispatch(e, e->k_rmsr, args(e, "pppuf", e->pf_x, W(e, b), e->pf_xn, H, (double)e->eps), n, 256);
         if (!full) {   // Gated DeltaNet: input projection, conv + delta rule over the tokens in order, out projection
@@ -1049,9 +1057,9 @@ static void prefill(Engine* e, uint64_t stage, const uint32_t* tokens, uint32_t 
                      e->n_vh, 256);
             mmr(e, b + 7, e->pf_h, e->pf_x, n, 1);
         } else {       // full attention: q | k | v | gate for all, then norms + RoPE + cache and attention per token
-            uint32_t ld = e->t[b + 4].rows, nq = e->n_heads * e->head_dim, G = e->n_heads + 2 * e->n_kv;
+            uint32_t ld = e->t[mix].rows, nq = e->n_heads * e->head_dim, G = e->n_heads + 2 * e->n_kv;
             double sc = 1.0 / sqrt((double)e->head_dim);
-            mmr(e, b + 4, e->pf_xn, e->pf_a, n, 0);
+            mmr(e, mix, e->pf_xn, e->pf_a, n, 0);
             for (uint32_t r = 0; r < n; r++) {
                 uint64_t q = e->pf_a + (uint64_t)r * ld * 4;
                 if (e->tq)
@@ -1086,14 +1094,19 @@ static void prefill(Engine* e, uint64_t stage, const uint32_t* tokens, uint32_t 
                                  e->head_dim);
                 }
             }
-            uint64_t gate = e->pf_a + (uint64_t)(e->n_heads + 2 * e->n_kv) * e->head_dim * 4;
-            dispatch(e, e->k_sigr, args(e, "ppuuu", e->pf_h, gate, nq, ld, n), (n * nq + 255) / 256, 256);
-            mmr(e, b + 5, e->pf_h, e->pf_x, n, 1);
+            if (!e->pmdn) {   // output gate (Qwen3.5): attn *= sigmoid(gate), the gate rows follow q, k, v
+                uint64_t gate = e->pf_a + (uint64_t)(e->n_heads + 2 * e->n_kv) * e->head_dim * 4;
+                dispatch(e, e->k_sigr, args(e, "ppuuu", e->pf_h, gate, nq, ld, n), (n * nq + 255) / 256, 256);
+            }
+            mmr(e, mix + 1, e->pf_h, e->pf_x, n, 1);
         }
         dispatch(e, e->k_rmsr, args(e, "pppuf", e->pf_x, W(e, b + 1), e->pf_xn, H, (double)e->eps), n, 256);
         mmr(e, mlp, e->pf_xn, e->pf_a, n, 0);
         dispatch(e, e->k_silur, args(e, "ppuu", e->pf_a, e->pf_h, e->inter, n), (n * e->inter + 255) / 256, 256);
         mmr(e, mlp + 1, e->pf_h, e->pf_x, n, 1);
+        // a looped model: the output norm on every row between the passes (as step())
+        if (e->pmdn && !e->skip_loop_norm && (i + 1) % e->n_phys == 0 && i + 1 < e->n_layers)
+            dispatch(e, e->k_rmsr, args(e, "pppuf", e->pf_x, W(e, 1), e->pf_x, H, (double)e->eps), n, 256);
     }
     if (sample) {   // as step(): the last token's final norm, the logits and the pick
         uint64_t xl = e->pf_x + (uint64_t)(n - 1) * H * 4;

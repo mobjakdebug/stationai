@@ -15,7 +15,8 @@
 #include "common.h"
 #include "attn.h"
 #include "attn_tq.h"        // TurboQuant cache (chat/engine.c tq)
-#define SPEC_NO_DELTA      // no Gated DeltaNet here: spec.h keeps the draft kernels, drops the state ones
+#include "prefill.h"        // the prompt in batches (mm_q4i_rows, mm_q3i_rows, rmsnorm_rows, silu_mul_rows)
+#define SPEC_NO_DELTA      // no Gated DeltaNet here: the DeltaNet row kernels (DK, DV) are left out
 #include "spec.h"           // SWAR q4s/q3s products (matvec), quant_x8, sum_split
 
 // Capability marker (chat/engine.c looks for the name): attn_tq.h here addresses the cache's blocks by their stride,
