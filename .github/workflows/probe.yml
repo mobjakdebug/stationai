@@ -28,6 +28,10 @@ on:
         description: "the dense model's name (its file is models/<dname>.bin)"
         type: string
         default: "nanbeige-4.3-3b-dense"
+      tj:
+        description: "the model's tokenizer.json (a URL or a path): the token list plus the merge table the GGUF may lack"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B/resolve/main/tokenizer.json"
       gate_up:
         description: "gate/up in q3s (3.5 bits) or q4s"
         type: choice
@@ -72,7 +76,7 @@ jobs:
       - name: the tokenizer, out of the model's own token list (the lm_head's order)
         run: |
           set -o pipefail
-          python pc/dense_convert.py tokenizer --gguf "${{ inputs.gguf }}" 2>&1 | tee -a dense.txt
+          python pc/dense_convert.py tokenizer --gguf "${{ inputs.gguf }}" --tj "${{ inputs.tj }}" 2>&1 | tee -a dense.txt
       - name: what it came to
         run: |
           { ls -l models/*.bin models/*.json chat/assets_3b/model.idx chat/assets_3b/tokenizer.bin 2>&1

@@ -322,8 +322,11 @@ def tokenizer(src, idx_out, tj=""):
     from tokenizer_bin import bytes_to_unicode, compare, read
     if tj:
         import export_chat
-        tj_file = _get(tj, MODELS / "nanbeige-tokenizer.json") if tj.startswith("http") else Path(tj)
-        d = tj_file.parent if tj_file.name == "tokenizer.json" else tj_file
+        import tempfile
+        d = Path(tj)
+        if tj.startswith("http"):
+            d = Path(tempfile.mkdtemp())          # (export_tokenizer reads <dir>/tokenizer.json)
+            _get(tj, d / "tokenizer.json")
         export_chat.OUT = Path(idx_out)
         Path(idx_out).mkdir(parents=True, exist_ok=True)
         export_chat.export_tokenizer(d)
@@ -344,6 +347,8 @@ def tokenizer(src, idx_out, tj=""):
     if not toks:
         raise SystemExit(f"{src}: no tokenizer.ggml.tokens in the metadata")
     print(f"tokenizer: {len(toks)} tokens, {len(merges)} merges, pre-tokenizer {pre!r}")
+    print("  GGUF tokenizer keys: " + ", ".join(sorted(k for k in g.meta if k.startswith("tokenizer"))))
+    print("  first tokens: " + ", ".join(repr(t) for t in toks[:8]))
     if not merges:
         print("  no merge table in the GGUF: --tj <the hub's tokenizer.json> builds it from there")
     enc, dec = bytes_to_unicode()
