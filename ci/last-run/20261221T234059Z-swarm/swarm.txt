@@ -1,0 +1,52 @@
+ornith_layout_test: ok
+GGUF: 248320 tokens, 247587 merges
+  the GGUF has 250 ids past the app's vocabulary (unused: the keep list stops at 248070)
+  all 248070 tokens hold the same bytes as the app's tokenizer.bin
+  all 247587 merges in the same rank order
+  special ids: </think>=248069, <think>=248068, <|endoftext|>=248044, <|im_end|>=248046, <|im_start|>=248045, <|image_pad|>=248056, <|vision_start|>=248053
+  NOTE: 33 control/user-defined tokens in the GGUF, 26 special in the app's
+  => the app's tokenizer.bin and keep list can be used as they are
+smolswarm-9b-q4s: 32 layers (24 delta-net), hidden 4096, vocab 248320, gate/up in q3s: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+  layer 0 (linear_attention) done, 105 MiB, 14 s
+  layer 1 (linear_attention) done, 211 MiB, 26 s
+  layer 2 (linear_attention) done, 316 MiB, 36 s
+  layer 3 (full_attention) done, 417 MiB, 47 s
+  layer 4 (linear_attention) done, 522 MiB, 59 s
+  layer 5 (linear_attention) done, 628 MiB, 73 s
+  layer 6 (linear_attention) done, 733 MiB, 83 s
+  layer 7 (full_attention) done, 834 MiB, 92 s
+  layer 8 (linear_attention) done, 939 MiB, 103 s
+  layer 9 (linear_attention) done, 1045 MiB, 114 s
+  layer 10 (linear_attention) done, 1150 MiB, 125 s
+  layer 11 (full_attention) done, 1251 MiB, 135 s
+  layer 12 (linear_attention) done, 1356 MiB, 144 s
+  layer 13 (linear_attention) done, 1461 MiB, 157 s
+  layer 14 (linear_attention) done, 1567 MiB, 171 s
+  layer 15 (full_attention) done, 1667 MiB, 186 s
+  layer 16 (linear_attention) done, 1773 MiB, 198 s
+  layer 17 (linear_attention) done, 1878 MiB, 209 s
+  layer 18 (linear_attention) done, 1984 MiB, 221 s
+  layer 19 (full_attention) done, 2084 MiB, 231 s
+  layer 20 (linear_attention) done, 2190 MiB, 243 s
+  layer 21 (linear_attention) done, 2295 MiB, 255 s
+  layer 22 (linear_attention) done, 2401 MiB, 267 s
+  layer 23 (full_attention) done, 2501 MiB, 280 s
+  layer 24 (linear_attention) done, 2607 MiB, 293 s
+  layer 25 (linear_attention) done, 2712 MiB, 305 s
+  layer 26 (linear_attention) done, 2817 MiB, 319 s
+  layer 27 (full_attention) done, 2918 MiB, 330 s
+  layer 28 (linear_attention) done, 3023 MiB, 342 s
+  layer 29 (linear_attention) done, 3129 MiB, 356 s
+  layer 30 (linear_attention) done, 3234 MiB, 366 s
+  layer 31 (full_attention) done, 3335 MiB, 379 s
+  lm_head 248070 rows done, GPU part 3880 MiB, 408 s
+  embedding 248320 rows + 248070 ids, 4427 MiB, 441 s
+  model.idx: 308 records, flags 7, weights at /data/smolswarm-9b-q4s.bin
+-rw-r--r-- 1 runner runner 4641752088 Dec 21 23:40 models/smolswarm-9b-q4s.bin
+-rw-r--r-- 1 runner runner      28386 Dec 21 23:40 models/smolswarm-9b-q4s.json
+
+chat/assets_swarm/:
+total 12
+-rw-r--r-- 1 runner runner 11312 Dec 21 23:40 model.idx
+662d48a3df815fdd77a98921ce594c37808522bb77f3775cb95d9ed01ff785c7  chat/assets_swarm/model.idx
+e10bccd74abb75de80667bd4fa4f9cf7074c4aa24291d48fcf1c4f9d49e976f8  models/smolswarm-9b-q4s.json
