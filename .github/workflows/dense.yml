@@ -1,0 +1,109 @@
+name: dense
+
+# A dense model (a plain GQA transformer: Nanbeige4.3-3B and its like) converted for the app, from the real BF16
+# GGUF: the converter's own test, then the conversion of the whole model by HTTP row ranges (no 7.8 GiB download),
+# then `check` -- a tile of every matrix compared with the source byte for byte.
+# The weights stay in the Actions cache; the index and the report come back as artifacts and in ci/last-run/.
+on:
+  push:
+    paths: ["ci/dense"]
+  workflow_dispatch:
+    inputs:
+      gguf:
+        description: "the BF16 GGUF to convert (a URL or a path)"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf"
+      name:
+        description: "the model's name (its file is models/<name>.bin)"
+        type: string
+        default: "nanbeige-4.3-3b-dense"
+      gate_up:
+        description: "gate/up in q3s (3.5 bits, smaller) or q4s"
+        type: choice
+        options: [q3s, q4s]
+        default: q3s
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dense-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  convert:
+    name: convert and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: the converter's test (no network)
+        run: python tests/dense_convert_test.py 2>&1 | tee -a dense.txt
+      - name: what the model is
+        env:
+          GGUF: ${{ inputs.gguf }}
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py inspect --gguf "${GGUF:-https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf}" 2>&1 | tee -a dense.txt
+      - uses: actions/cache@v4
+        id: weights
+        with:
+          path: models
+          key: dense-${{ inputs.name || 'nanbeige' }}-${{ hashFiles('pc/dense_convert.py', 'pc/q4.py', 'pc/q3.py', 'pc/ornith_convert.py') }}
+      - name: convert
+        if: steps.weights.outputs.cache-hit != 'true'
+        env:
+          GGUF: ${{ inputs.gguf }}
+          NAME: ${{ inputs.name }}
+          GU: ${{ inputs.gate_up }}
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py convert \
+            --gguf "${GGUF:-https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf}" \
+            --name "${NAME:-nanbeige-4.3-3b-dense}" --gate-up "${GU:-q3s}" 2>&1 | tee -a dense.txt
+      - name: check against the source
+        env:
+          GGUF: ${{ inputs.gguf }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py check \
+            --gguf "${GGUF:-https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf}" \
+            --name "${NAME:-nanbeige-4.3-3b-dense}" 2>&1 | tee -a dense.txt
+      - name: what it came to
+        run: |
+          { ls -l models/*.bin models/*.json chat/assets_3b/model.idx 2>&1
+            du -sh models 2>&1
+            sha256sum chat/assets_3b/model.idx models/*.json 2>&1; } | tee -a dense.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dense-model-index
+          path: |
+            dense.txt
+            chat/assets_3b/model.idx
+            models/*.json
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-${{ github.job }}"
+          mkdir -p "$d"
+          [ -e dense.txt ] && cp -f dense.txt "$d"/
+          mkdir -p "$d/assets_3b" && cp -f chat/assets_3b/model.idx "$d/assets_3b"/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d"
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (${{ github.job }})"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$BRANCH" || true
+            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git push -q origin "HEAD:$BRANCH" && break || sleep 10
+          done
