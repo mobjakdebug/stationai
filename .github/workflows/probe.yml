@@ -7,11 +7,64 @@ on:
   push:
     paths: ["ci/probe"]
   workflow_dispatch:
+    inputs:
+      repos:
+        description: "models to look at (owner/name, space separated)"
+        type: string
+        default: "HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B"
 
 permissions:
   contents: write
 
 jobs:
+  shapes:
+    name: what shape are these models
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: self-test of the probe
+        run: python tests/probe_gguf_test.py
+      - name: ask the files
+        env:
+          REPOS: ${{ inputs.repos }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -o pipefail
+          repos="${REPOS:-HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B}"
+          echo "probing: $repos" | tee shapes.txt
+          for r in $repos; do
+            python pc/probe_gguf.py "$r" 2>&1 | tee -a shapes.txt || echo "FAILED: $r" | tee -a shapes.txt
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gguf-shapes
+          path: "*.txt"
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-${{ github.job }}"
+          mkdir -p "$d"
+          for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d"
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (${{ github.job }})"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$BRANCH" || true
+            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git push -q origin "HEAD:$BRANCH" && break || sleep 10
+          done
+
   gguf:
     name: Ornith-1.5-9B GGUF (metadata, tensors, tokenizer)
     runs-on: ubuntu-latest
