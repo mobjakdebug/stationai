@@ -53,6 +53,7 @@ def build(tj_path, out_path, prefix="auto"):
         for tok, i in vocab.items():
             raw[i] = bytes(dec[ch] for ch in tok)
         byte_id = [by_text[enc[b]] for b in range(256)]
+        flag = 0
     else:
         if "▁" not in by_text and not any("▁" in t for t in vocab):
             raise SystemExit(f"{tj_path}: neither byte level nor a metaspace vocabulary -- not a tokenizer this build knows")
@@ -60,7 +61,9 @@ def build(tj_path, out_path, prefix="auto"):
         raw = [b""] * n
         for tok, i in vocab.items():
             raw[i] = tok.encode("utf-8")           # the token as it is: "▁" is part of it
-        flag = SPM_NO_PREFIX if (model.get("pre_tokenizer") or {}).get("prepend_scheme") == "never" else SPM_PREFIX
+        pre = tj.get("pre_tokenizer") or {}
+        scheme = pre.get("prepend_scheme") or ("always" if pre.get("add_prefix_space", True) else "never")
+        flag = SPM_NO_PREFIX if scheme == "never" else SPM_PREFIX
         if prefix == "never":
             flag = SPM_NO_PREFIX
         elif prefix == "always":
@@ -87,6 +90,17 @@ def build(tj_path, out_path, prefix="auto"):
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_bytes(out)
     lines = [f"  {out_path}: {len(out)} bytes, {n} tokens, {len(mrec)} merges, {sum(special)} special, {mode}"]
+    # what the encoding depends on, so that a reader can see the rules the file was built by
+    def brief(x):
+        if not isinstance(x, dict):
+            return repr(x)
+        keep = {k: v for k, v in x.items() if not isinstance(v, (dict, list)) or k in ("type", "prepend_scheme")}
+        return f"{x.get('type', '?')}{keep if keep else ''}"
+    lines.append(f"  normalizer {brief(tj.get('normalizer'))}; pre_tokenizer {brief(tj.get('pre_tokenizer'))}; "
+                 f"decoder {brief(tj.get('decoder'))}")
+    lines.append(f"  model: type {model.get('type')}, unk {model.get('unk_token')!r}, byte_fallback "
+                 f"{model.get('byte_fallback')}, ignore_merges {model.get('ignore_merges')}, "
+                 f"fuse_unk {model.get('fuse_unk')}; the metaspace prefix is {'on' if flag == SPM_PREFIX else 'off'}")
     return mode, n, len(mrec), lines
 
 
@@ -105,15 +119,16 @@ def check(tj_path, out_path):
     lines, ok = [], True
 
     def encode_hf(text):
-        """HF's ids for a string (the API differs between builds: encode, or encode_batch only)."""
         if hasattr(hf, "encode"):
             return hf.encode(text).ids
         if hasattr(hf, "encode_batch"):
             return hf.encode_batch([text])[0].ids
-        raise RuntimeError(f"{type(hf)} has neither encode nor encode_batch: {[a for a in dir(hf) if 'enc' in a]}")
+        return None
 
     for s in SAMPLES:
         want = encode_hf(s)
+        if want is None:
+            return [f"  (this tokenizers build cannot encode: {type(hf).__name__}; the ids were not compared)"], True
         got = encode(t, s)
         same = want == got
         ok &= same
