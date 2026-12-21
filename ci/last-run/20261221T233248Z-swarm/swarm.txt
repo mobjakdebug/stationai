@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/home/runner/work/stationai/stationai/tests/ornith_layout_test.py", line 14, in <module>
+    import ornith_convert as oc  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/stationai/stationai/pc/ornith_convert.py", line 792
+    global NAME, MTP_NAME, IDX_OUT
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+SyntaxError: name 'NAME' is used prior to global declaration
+Traceback (most recent call last):
+  File "/home/runner/work/stationai/stationai/.github/scripts/tok_compare.py", line 24, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/runner/work/stationai/stationai/.github/scripts/tok_compare.py", line 17, in main
+    rep = compare(read(sys.argv[2]), g.token_list(), g.meta.get("tokenizer.ggml.merges"),
+                  ^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/stationai/stationai/pc/tokenizer_bin.py", line 24, in read
+    d = open(path, "rb").read()
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'chat/assets_9b/tokenizer.bin'
