@@ -27,6 +27,8 @@
 #define DL_LAST "/data/station_hf.txt"      // the repository typed last, offered again
 #if defined(GARLIC_3B)
 #define DL_DEFAULT_REPO "officialmobai/station-3b"   // what the downloader offers: the published model, ready to go
+#elif defined(GARLIC_SWARM)
+#define DL_DEFAULT_REPO "officialmobai/station-9b-swarm"
 #else
 #define DL_DEFAULT_REPO "officialmobai/station-9b"   // what the downloader offers: the published model, ready to go
 #endif

@@ -781,9 +781,21 @@ def main():
     ap.add_argument("--idx", default=str(IDX_OUT), help="where model.idx and mtp.idx go")
     ap.add_argument("--q3", default="0-31", help="layers whose gate/up stays q3s (default all: the memory)")
     ap.add_argument("--no-mtp", action="store_true", help="no draft head: no speculative decoding")
+    # another model of the same architecture (SmolSwarm-9B: qwen35 too, no draft head published)
+    ap.add_argument("--repo", default=REPO, help="the GGUF repository the --quant file comes from")
+    ap.add_argument("--file", default="", help="the GGUF file itself (instead of --repo/--quant)")
+    ap.add_argument("--name", default=NAME, help="the weight file's name: models/<name>.bin")
+    ap.add_argument("--mtp-name", default=MTP_NAME)
+    ap.add_argument("--base-repo", default=BASE_REPO, help="where the MTP head is, if the GGUF has none")
     ap.add_argument("--no-probe", action="store_true", help="inspect: do not look for the MTP head online")
     args = ap.parse_args()
-    src = args.gguf or (HF + QUANTS[args.quant])
+    global NAME, MTP_NAME, IDX_OUT
+    NAME, MTP_NAME = args.name, args.mtp_name
+    if args.repo != REPO or args.base_repo != BASE_REPO:
+        globals()["HF"] = f"https://huggingface.co/{args.repo}/resolve/main/"
+        globals()["BASE_HF"] = f"https://huggingface.co/{args.base_repo}/resolve/main/"
+    IDX_OUT = Path(args.idx)
+    src = args.file or args.gguf or (globals()["HF"] + QUANTS[args.quant])
     if args.what == "inspect":
         return inspect(src, not args.no_probe)
     return convert(src, Path(args.out), Path(args.idx), args.q3, not args.no_mtp)

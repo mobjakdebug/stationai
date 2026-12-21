@@ -2,6 +2,8 @@
 
 Run: python build_chat.py           -> build/chat/IV0000-STAI00001_00-STATIONAI0000001.pkg ("Station AI")
      python build_chat.py --4b      -> "Station AI 4B" (PSAI00002), a second app that installs next to the first
+     python build_chat.py --swarm   -> "Station AI 9B Swarm" (STAI00003): SmolSwarm-9B, a qwen35 like the 9B
+                                       (same kernels, same C), converted by pc/ornith_convert.py --repo/--name
      python build_chat.py --3b      -> "Station AI 3B" (STAI00002): Nanbeige4.3-3B, a dense 3B whose 22 blocks run
                                        twice -- fast, and with the TurboQuant cache at 128 dims a long context
      --upload                       -> also copies the package to the console (/data/pkg/), see PS4_IP in build.py
@@ -33,6 +35,10 @@ if "--4b" in sys.argv:
 elif "--3b" in sys.argv:
     TITLE, VERSION, TITLE_ID, SUFFIX = "Station AI 3B", "1.00", "STAI00002", "STATIONAI0000003"
     REMOTE = "/data/pkg/Station-AI-3B.pkg"
+elif "--swarm" in sys.argv:
+    # SmolSwarm-9B is a qwen35 like the 9B this app was built for: the same kernels, the same C, another model.idx
+    TITLE, VERSION, TITLE_ID, SUFFIX = "Station AI 9B Swarm", "1.00", "STAI00003", "STATIONAI0000004"
+    REMOTE = "/data/pkg/Station-AI-9B-Swarm.pkg"
 else:
     # The title id and the content id are this app's own: GoldHEN refuses a package whose content id it has seen
     # before, and Garlic LLM's was in the same family (IV0000-..._00-PS4LOCALAICHAT..). Nothing here shares a
@@ -48,6 +54,7 @@ NO_PACKAGE = "--no-package" in sys.argv
 # pc/convert_chatterbox_*.py write; they are not converted here, and the app says "not available" without them.
 FULL_MODELS = (["qwen3.5-4b-q4i.bin"] if "--4b" in sys.argv else
                ["nanbeige-4.3-3b-dense.bin"] if "--3b" in sys.argv else
+               ["smolswarm-9b-q4s.bin"] if "--swarm" in sys.argv else
                ["ornith-1.5-9b-q4s.bin", "ornith-1.5-9b-mtp.bin"])
 VOICE_MODELS = ["parakeet-v3-q4i.bin", "chatterbox-t3.bin", "chatterbox-s3gen-mf.bin"]
 CONTENT_ID = f"IV0000-{TITLE_ID}_00-{SUFFIX}"   # 36 characters: the form PkgTool.Core takes
@@ -69,7 +76,8 @@ def compile_all():
     config = max(p.stat().st_mtime for p in (ROOT / "chat" / "py").glob("*.h"))
     jobs = []
     for src in SOURCES:
-        model = ["-DGARLIC_4B"] if "--4b" in sys.argv else ["-DGARLIC_3B"] if "--3b" in sys.argv else []
+        model = (["-DGARLIC_4B"] if "--4b" in sys.argv else ["-DGARLIC_3B"] if "--3b" in sys.argv else
+                 ["-DGARLIC_SWARM"] if "--swarm" in sys.argv else [])
         jobs.append((src, objdir / (src.stem + ".o"), [*b.CFLAGS, *MP_FLAGS[:2], *model], True))
     for src in MP_SOURCES:
         obj = objdir / ("mp_" + src.parent.name + "_" + src.stem + ".o")
@@ -117,6 +125,10 @@ def main():
     # the 9B: kernels.bin (chat_lab.cl), model.idx, mtp.idx; the 4B: model.idx (its kernels.bin is chat/assets');
     # the 3B: kernels.bin (chat3b.cl, pc/export_kernels_3b.py), model.idx (PMDN), tokenizer.bin of its own vocabulary
     assets = "assets_4b" if "--4b" in sys.argv else "assets_3b" if "--3b" in sys.argv else "assets_9b"
+    if "--swarm" in sys.argv:   # its kernels.bin is the 9B's, its index and tokenizer are its own
+        for f in (ROOT / "chat" / "assets_9b").iterdir():
+            shutil.copy(f, PKGDIR / "assets" / f.name)
+        assets = "assets_swarm"
     for f in (ROOT / "chat" / assets).iterdir():
         shutil.copy(f, PKGDIR / "assets" / f.name)
     models = list(FULL_MODELS)
