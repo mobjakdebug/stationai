@@ -88,7 +88,7 @@ def main():
     out = buf.getvalue()
     for want in ("architecture: llama", "vocab: 4", "llama.block_count = 4", "head_dim 128",
                  "GQA 8/2 = 4 (fits)", "dense (transformer)", "NO q/k norm",
-                 "tied head", "rope base 500000"):
+                 "tied head", "llama.rope.freq_base = 500000"):
         assert want in out, f"{want!r} not in the report:\n{out}"
     print(f"probe_gguf_test: ok ({n} tensors, report {len(out)} bytes)")
 
@@ -99,7 +99,7 @@ def main():
     with redirect_stdout(buf):
         report("someone/hybrid", f2.name, 0, GGUF.open(f2))
     out = buf.getvalue()
-    for want in ("q_norm/k_norm present", "output.weight present", "head_dim 256 -> shaders/qwen35.cl family"):
+    for want in ("q_norm/k_norm present", "output head separate", "head_dim 256 -> shaders/qwen35.cl family"):
         assert want in out, f"{want!r} not in the report:\n{out}"
 
     # a model the kernels cannot take says so
