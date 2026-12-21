@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/runner/work/stationai/stationai/tests/dense_convert_test.py", line 19, in <module>
+    import dense_convert as dc  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/stationai/stationai/pc/dense_convert.py", line 44, in <module>
+    from ornith_convert import pad128, q4_of, to_q3s, to_q4s  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/stationai/stationai/pc/ornith_convert.py", line 792
+    global NAME, MTP_NAME, IDX_OUT
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+SyntaxError: name 'NAME' is used prior to global declaration
