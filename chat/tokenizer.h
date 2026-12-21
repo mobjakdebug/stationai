@@ -19,6 +19,7 @@ typedef struct {
     // symbols are the characters, found by their bytes; `spm` 1 prepends one "▁", 2 does not
     int spm;
     uint32_t unk;
+    uint32_t bf[256];            // the <0xNN> token of each byte (SentencePiece's byte fallback), 0xFFFFFFFF if none
     uint64_t* ckeys;             // bytes -> token id, open addressing (build: tok_load), 0 = empty
     uint32_t* cids;
     uint32_t cmask;

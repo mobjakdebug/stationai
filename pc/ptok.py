@@ -104,6 +104,15 @@ def build(tj_path, out_path, prefix="auto"):
     return mode, n, len(mrec), lines
 
 
+BAR = "▁"
+
+
+def is_byte_token(raw):
+    """<0x61>: SentencePiece's byte fallback, one token a byte of a character the vocabulary lacks."""
+    return len(raw) == 6 and raw[:3] == b"<0x" and raw[5:] == b">" and all(
+        c in b"0123456789ABCDEFabcdef" for c in raw[3:5])
+
+
 SAMPLES = ["Hello, world!", " The quick brown fox jumps over the lazy dog.",
            "users can ask about the weather", "\n\n", "<|im_start|>user\n", "a b  c", "1 2 3 100%"]
 
@@ -153,6 +162,15 @@ def read(path):
     return dict(n_vocab=n_vocab, n_merges=n_merges, byte_id=byte_id, raw=raw, special=special, merges=merges)
 
 
+def _byte_fallback(t):
+    """The id of every byte's <0xNN> token (byte_fallback), or -1."""
+    ids = [-1] * 256
+    for i, r in enumerate(t["raw"]):
+        if is_byte_token(r):
+            ids[int(r[3:5], 16)] = i
+    return ids
+
+
 def encode(t, text):
     """The app's own encoder, in Python: exactly what chat/tokenizer.c does with this file."""
     rank = {(a, b): (r, m) for r, (a, b, m) in enumerate(t["merges"])}
@@ -175,14 +193,21 @@ def encode(t, text):
 
     if not spm:
         return merge(t["byte_id"][b] for b in text.encode())
-    s = text.encode()
-    if t["byte_id"][0] == SPM_PREFIX:
-        s = b"\xe2\x96\x81" + s
-    s = s.replace(b" ", b"\xe2\x96\x81")
+    s = text.encode().replace(b" ", BAR.encode())
+    if t["byte_id"][0] == SPM_PREFIX and not s.startswith(BAR.encode()):   # prepend_scheme "first"
+        s = BAR.encode() + s
+    fallback = _byte_fallback(t)
+    unk = by_bytes.get(b"<unk>", 0)
     ids, i = [], 0
     while i < len(s):                       # one symbol a character
         n = 1 if s[i] < 0x80 else 2 if s[i] >> 5 == 6 else 3 if s[i] >> 4 == 14 else 4
         piece = s[i:i + n]
-        ids.append(by_bytes.get(piece, by_bytes.get(b"<unk>", 0)))
+        found = by_bytes.get(piece)
+        if found is not None:
+            ids.append(found)
+        elif fallback[piece[0]] >= 0:        # byte fallback: one token a byte
+            ids.extend(fallback[b] if fallback[b] >= 0 else unk for b in piece)
+        else:
+            ids.append(unk)
         i += n
     return merge(ids)

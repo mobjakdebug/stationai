@@ -15,6 +15,11 @@
 
 static uint32_t rd32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
+static int hexval(uint8_t c) {
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+
 int tok_load(Tokenizer* t, const uint8_t* data, size_t size) {
     if (size < 12 + 1024 || memcmp(data, "PTOK", 4)) return -1;
     memset(t, 0, sizeof(*t));
@@ -64,8 +69,15 @@ int tok_load(Tokenizer* t, const uint8_t* data, size_t size) {
             if (!t->ckeys[at]) t->ckeys[at] = key, t->cids[at] = i;   // (the lower id wins a collision of bytes)
         }
         t->unk = 0;
-        for (uint32_t i = 0; i < t->n_vocab; i++)
+        for (int b = 0; b < 256; b++) t->bf[b] = 0xFFFFFFFFu;
+        for (uint32_t i = 0; i < t->n_vocab; i++) {
             if (t->raw_len[i] == 5 && !memcmp(t->raw[i], "<unk>", 5)) t->unk = i;
+            // "<0x61>": byte fallback, one token a byte of a character the vocabulary does not hold
+            if (t->raw_len[i] == 6 && !memcmp(t->raw[i], "<0x", 3) && t->raw[i][5] == '>') {
+                int hi = hexval(t->raw[i][3]), lo = hexval(t->raw[i][4]);
+                if (hi >= 0 && lo >= 0) t->bf[hi * 16 + lo] = i;   // (the first one wins, as in the vocabulary)
+            }
+        }
     }
     return (size_t)(p - data) == size ? 0 : -2;
 }
@@ -241,15 +253,26 @@ static int bpe_spm(const Tokenizer* t, const uint8_t* s, int n, uint32_t* out, i
     static const uint8_t bar[SPM_BAR] = {0xE2, 0x96, 0x81};
     uint32_t buf[1024];
     int len = 0;
-    if (t->spm == 1) buf[len++] = char_id(t, bar, SPM_BAR);
+    // prepend_scheme "first": a "▁" in front unless the text already starts with one (a space becomes one)
+    int has_bar = (n >= SPM_BAR && !memcmp(s, bar, SPM_BAR)) || (n >= 1 && s[0] == ' ');
+    if (t->spm == 1 && !has_bar) buf[len++] = char_id(t, bar, SPM_BAR);
     for (int i = 0; i < n && len < 1024;) {
         int l = 1;
         if (s[i] >= 0xF0) l = 4;
         else if (s[i] >= 0xE0) l = 3;
         else if (s[i] >= 0xC0) l = 2;
         if (i + l > n) break;
-        if (l == 1 && s[i] == ' ') buf[len++] = char_id(t, bar, SPM_BAR);
-        else buf[len++] = char_id(t, s + i, l);
+        uint32_t id = (l == 1 && s[i] == ' ') ? char_id(t, bar, SPM_BAR) : char_id(t, s + i, l);
+        if (id == t->unk && !(l == 1 && s[i] == ' ')) {   // not in the vocabulary: its bytes' <0xNN> tokens
+            int known = 1;
+            for (int k = 0; k < l; k++) known &= t->bf[s[i + k]] != 0xFFFFFFFFu;
+            if (known && len + l < 1024) {
+                for (int k = 0; k < l; k++) buf[len++] = t->bf[s[i + k]];
+                i += l;
+                continue;
+            }
+        }
+        buf[len++] = id;
         i += l;
     }
     return bpe_ids(t, buf, len, out, max);
@@ -287,6 +310,14 @@ int tok_piece(const Tokenizer* t, uint32_t id, const uint8_t** bytes) {
     if (id >= t->n_vocab || t->special[id]) return 0;
     *bytes = t->raw[id];
     if (!t->spm) return t->raw_len[id];
+    if (t->raw_len[id] == 6 && !memcmp(t->raw[id], "<0x", 3)) {   // a byte fallback token: that byte
+        int hi = hexval(t->raw[id][3]), lo = hexval(t->raw[id][4]);
+        if (hi >= 0 && lo >= 0 && t->raw[id][5] == '>') {
+            piece_buf[0] = (uint8_t)(hi * 16 + lo);
+            *bytes = piece_buf;
+            return 1;
+        }
+    }
     int n = 0;
     for (uint32_t i = 0; i < t->raw_len[id] && n + 1 < (int)sizeof(piece_buf); i++) {
         if (i + 2 < t->raw_len[id] && t->raw[id][i] == 0xE2 && t->raw[id][i + 1] == 0x96 && t->raw[id][i + 2] == 0x81) {

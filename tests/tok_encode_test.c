@@ -38,11 +38,12 @@ static size_t byte_level(void) {
     return at;
 }
 
-// a metaspace vocabulary (Nanbeige's shape): "▁" 0, "a" 1, "b" 2, "▁a" 3, "ab" 4, "<unk>" 5, "<|im_start|>" 6
+// a metaspace vocabulary (Nanbeige's shape): "▁" 0, "a" 1, "b" 2, "▁a" 3, "ab" 4, "<unk>" 5, "<|im_start|>" 6,
+// then the byte fallback tokens "<0x00>" .. "<0xFF>" at 7 + byte
 static size_t metaspace(void) {
     at = 0;
     memcpy(buf, "PTOK", 4), at = 4;
-    u32(7), u32(2);
+    u32(7 + 256), u32(2);
     for (int b = 0; b < 256; b++) u32(0xFFFFFFFFu);             // character level, with the metaspace prefix
     tok(0, "\xE2\x96\x81", 3);                                   // ▁ = E2 96 81
     tok(0, "a", 1);
@@ -51,6 +52,12 @@ static size_t metaspace(void) {
     tok(0, "ab", 2);
     tok(0, "<unk>", 5);
     tok(1, "<|im_start|>", 12);
+    for (int b = 0; b < 256; b++) {                              // <0xNN>
+        char hex[7];
+        const char* digs = "0123456789ABCDEF";
+        memcpy(hex, "<0x", 3), hex[3] = digs[b >> 4], hex[4] = digs[b & 15], hex[5] = '>', hex[6] = 0;
+        tok(0, hex, 6);
+    }
     merge(0, 1, 3);                                              // ▁ a -> ▁a
     merge(1, 2, 4);                                              // a b -> ab
     return at;
@@ -90,10 +97,10 @@ int main(void) {
     printf("character level (metaspace)\n");
     metaspace();
     {
-        const uint32_t ab[] = {3, 2}, space_a[] = {0, 3}, z[] = {0, 5};
+        const uint32_t ab[] = {3, 2}, space_a[] = {3}, e_acute[] = {0, 7 + 0xC3, 7 + 0xA9};
         want("metaspace", "ab", ab, 2);
-        want("metaspace", " a", space_a, 2);
-        want("metaspace", "z", z, 2);
+        want("metaspace", " a", space_a, 1);          // prepend_scheme "first": no second "▁"
+        want("metaspace", "\xC3\xA9", e_acute, 3);     // a character it lacks: byte fallback
     }
     {   // decoding: a space is written "▁" in the vocabulary, and comes back as a space
         Tokenizer t;
@@ -109,6 +116,13 @@ int main(void) {
         }
         printf("  decode ▁ -> space: %s\n", bad == 0 ? "ok" : "WRONG");
         fails += bad != 0;
+        {   // a byte fallback token decodes to its byte
+            const uint8_t* bb;
+            int nb = tok_piece(&t, (uint32_t)(7 + 0x41), &bb);
+            int ok = nb == 1 && bb[0] == 'A';
+            printf("  decode <0x41> -> A: %s\n", ok ? "ok" : "WRONG");
+            fails += !ok;
+        }
         int id = tok_find(&t, "<|im_start|>");
         printf("  tok_find(<|im_start|>) = %d (%s)\n", id, id == 6 ? "ok" : "WRONG");
         fails += id != 6;

@@ -355,6 +355,14 @@ def tokenizer(src, idx_out, tj=""):
         elif toks and n < len(toks):
             print(f"  the vocabulary is {n} tokens; the lm_head has {len(toks) - n} rows past it (padding: no token "
                   f"has those ids)")
+        if toks:   # the GGUF's token list against the file: the same ids, the same bytes (the lm_head's order)
+            t = ptok.read(out)
+            raw = [x.encode("utf-8") for x in toks]
+            span = min(len(raw), t["n_vocab"])
+            diff = [i for i in range(span) if raw[i] != t["raw"][i]]
+            print(f"  the GGUF's token list and the file: {span - len(diff)} of {span} the same" +
+                  ("" if not diff else f", e.g. {[(i, toks[i], t['raw'][i]) for i in diff[:4]]}"))
+            bad |= 1 if len(diff) > span // 100 else 0
         cl, ok = ptok.check(tjf, out)
         for line in cl:
             print(line)

@@ -21,23 +21,28 @@ def tmpjson(tj):
 
 
 def spm():
-    """A metaspace vocabulary: "▁", the letters, two merges -- the shape of Nanbeige's."""
+    """A metaspace vocabulary ("▁", the letters, two merges, byte fallback) -- the shape of Nanbeige's."""
     vocab = {"▁": 0, "a": 1, "b": 2, "▁a": 3, "ab": 4, "<unk>": 5}
-    tj = {"model": {"type": "BPE", "vocab": vocab, "merges": ["▁ a", "a b"]},
+    for b in range(256):                              # <0xNN> of every byte (byte_fallback)
+        vocab[f"<0x{b:02X}>"] = 7 + b
+    tj = {"model": {"type": "BPE", "vocab": vocab, "merges": ["▁ a", "a b"], "byte_fallback": True,
+                    "unk_token": "<unk>"},
+          "pre_tokenizer": {"type": "Metaspace", "replacement": "▁", "prepend_scheme": "first", "split": False},
           "added_tokens": [{"id": 6, "content": "<|im_start|>", "special": True}]}
     out = Path(tempfile.mkdtemp()) / "tokenizer.bin"
     mode, n, nm, lines = ptok.build(tmpjson(tj), out)
     t = ptok.read(out)
     assert mode.startswith("character"), mode
-    assert n == 7 and nm == 2, (n, nm)
+    assert n == 7 + 256 and nm == 2, (n, nm)
     assert t["special"][6] == 1 and t["raw"][6] == b"<|im_start|>", t["raw"][6]
     assert t["byte_id"][0] == ptok.SPM_PREFIX, hex(t["byte_id"][0])
     # "ab" -> "▁" "a" "b" -> (▁ a) = 3 -> (3 b) has no merge: [3, 2]
     assert ptok.encode(t, "ab") == [3, 2], ptok.encode(t, "ab")
-    # " a" -> "▁" "▁" "a" -> the second (▁ a) merges: [0, 3]
-    assert ptok.encode(t, " a") == [0, 3], ptok.encode(t, " a")
-    # a character the vocabulary lacks goes to <unk>
-    assert ptok.encode(t, "z") == [0, 5], ptok.encode(t, "z")
+    # " a" -> "▁a" (prepend_scheme "first": no second "▁") -> [3]
+    assert ptok.encode(t, " a") == [3], ptok.encode(t, " a")
+    # a character the vocabulary lacks: its bytes' <0xNN> tokens (byte fallback), é = C3 A9
+    want = [0, 7 + 0xC3, 7 + 0xA9]          # (the "▁" in front, then the two bytes)
+    assert ptok.encode(t, "é") == want, (ptok.encode(t, "é"), want)
     print("  character level (metaspace): ok", lines[0].strip())
 
 
