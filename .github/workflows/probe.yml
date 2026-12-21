@@ -97,6 +97,14 @@ jobs:
             chat/assets_3b/model.idx
             chat/assets_3b/tokenizer.bin
             models/*.json
+      - name: say why it failed
+        if: failure()
+        run: |
+          for f in dense.txt; do
+            [ -f "$f" ] || continue
+            tail -c 3000 "$f" | sed 's/\\r//g' | while IFS= read -r line; do echo "::error title=dense::$line"; done
+          done
+
       - name: publish the logs to the branch
         if: always()
         env:
@@ -116,6 +124,7 @@ jobs:
           for i in 1 2 3 4 5; do
             git fetch -q origin "$BRANCH" || true
             git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git pull -q --rebase origin "$BRANCH" 2>/dev/null || true
             git push -q origin "HEAD:$BRANCH" && break || sleep 10
           done
 

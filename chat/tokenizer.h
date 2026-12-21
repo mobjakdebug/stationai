@@ -32,5 +32,7 @@ int tok_encode(const Tokenizer* t, const char* utf8, uint32_t* out, int max);
 int tok_piece(const Tokenizer* t, uint32_t id, const uint8_t** bytes);
 // the id of the token whose bytes are exactly `text` (a special token included), or -1 (main: <|im_start|>)
 int tok_find(const Tokenizer* t, const char* text);
+// what tok_load allocated (the data itself stays the caller's)
+void tok_free(Tokenizer* t);
 
 #endif

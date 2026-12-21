@@ -267,6 +267,12 @@ int tok_encode(const Tokenizer* t, const char* utf8, uint32_t* out, int max) {
     return count;
 }
 
+void tok_free(Tokenizer* t) {
+    free(t->raw), free(t->raw_len), free(t->special), free(t->keys), free(t->rank), free(t->merged);
+    free(t->ckeys), free(t->cids);
+    memset(t, 0, sizeof(*t));
+}
+
 int tok_find(const Tokenizer* t, const char* text) {
     size_t n = strlen(text);
     for (uint32_t i = 0; i < t->n_vocab; i++)

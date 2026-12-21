@@ -68,6 +68,7 @@ static void want(const char* what, const char* text, const uint32_t* ids, int n)
     }
     int got = tok_encode(&t, text, out, 64);
     int ok = got == n && !memcmp(out, ids, n * sizeof(uint32_t));
+    tok_free(&t);
     printf("  %s: %-14s -> %d ids (%s)\n", what, text[0] == '\n' ? "\\n" : text, got, ok ? "ok" : "WRONG");
     if (!ok) {
         for (int i = 0; i < got; i++) printf("    got %u\n", out[i]);
@@ -101,7 +102,7 @@ int main(void) {
         int len = (int)t.n_vocab;
         int bad = 0;
         for (int i = 0; i < len; i++) {
-            if (!strcmp((const char*)t.raw[i], "\xE2\x96\x81")) {
+            if (t.raw_len[i] == 3 && !memcmp(t.raw[i], "\xE2\x96\x81", 3)) {
                 int nb = tok_piece(&t, (uint32_t)i, &b);
                 bad = !(nb == 1 && b[0] == ' ');
             }
@@ -111,6 +112,7 @@ int main(void) {
         int id = tok_find(&t, "<|im_start|>");
         printf("  tok_find(<|im_start|>) = %d (%s)\n", id, id == 6 ? "ok" : "WRONG");
         fails += id != 6;
+        tok_free(&t);
     }
     printf(fails ? "tok_encode_test: FAILED\n" : "tok_encode_test: ok\n");
     return fails ? 1 : 0;
