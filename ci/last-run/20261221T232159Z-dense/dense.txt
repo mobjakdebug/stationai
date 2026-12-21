@@ -1,0 +1,102 @@
+== nanbeige-small.gguf ==
+architecture nanbeige: 2 layers x 3 loop(s) = 6 passes, hidden 256, 4/2 heads of 128, ffn 256, vocab 300
+chat template: <|im_start|> 0, <|im_end|> 0
+rope 128 of 128 dims, theta 1.2e+08; context 8192; head its own matrix
+per pass: wqkv 1024 rows, wo 256 rows of 1024, wgu 512 rows, wdown 256 rows of 256
+0.00 G parameters in the file
+what the dense kernels need: no q/k norm, no output gate, heads % kv a whole number
+  layer 0 done, 0 MiB, 0 s
+  layer 1 done, 1 MiB, 0 s
+  lm_head 300 rows done, GPU part 1 MiB, 0 s
+  embedding 300 rows, 1 MiB, 0 s
+  model.idx (PMDN): 15 records, 3 loop(s), weights at /data/test-dense.bin
+  /tmp/tmpetlf_rw4/idx/model.idx
+  final_norm: ok (1024 bytes)
+  0.attn_norm: ok (1024 bytes)
+  0.mlp_norm: ok (1024 bytes)
+  0.wqkv: ok (tile of 128 rows of 1024)
+  0.wo: ok (tile of 128 rows of 256)
+  0.wgu: ok (57344 bytes)
+  0.wdown: ok (tile of 128 rows of 256)
+  1.attn_norm: ok (1024 bytes)
+  1.mlp_norm: ok (1024 bytes)
+  1.wqkv: ok (tile of 128 rows of 1024)
+  1.wo: ok (tile of 128 rows of 256)
+  1.wgu: ok (57344 bytes)
+  1.wdown: ok (tile of 128 rows of 256)
+  lm_head: ok (tile of 128 rows of 384)
+  embed: ok (144 bytes per token)
+check: 15 records compared, 0 wrong
+dense_convert_test: ok (21 source tensors, 15 index records, 717 KiB)
+  character level (metaspace): ok /tmp/tmpowbm3yp2/tokenizer.bin: 1109 bytes, 7 tokens, 2 merges, 1 special, character level (metaspace)
+  byte level (Qwen): ok /tmp/tmpwjj9n4hc/tokenizer.bin: 2077 bytes, 257 tokens, 1 merges, 0 special, byte level
+  sparse vocabulary refused: ok /tmp/tmphio28ava/tokenizer.json: neither byte level nor a me
+ptok_test: ok
+== Nanbeige4.3-3B-BF16.gguf ==
+architecture nanbeige: 22 layers x 2 loop(s) = 44 passes, hidden 3072, 48/8 heads of 128, ffn 10752, vocab 166144
+chat template: <|im_start|> 166100, <|im_end|> 166101
+rope 128 of 128 dims, theta 1.2e+08; context 524288; head its own matrix
+per pass: wqkv 8192 rows, wo 3072 rows of 8192, wgu 21504 rows, wdown 3072 rows of 10752
+4.17 G parameters in the file
+what the dense kernels need: no q/k norm, no output gate, heads % kv a whole number
+== Nanbeige4.3-3B-BF16.gguf ==
+architecture nanbeige: 22 layers x 2 loop(s) = 44 passes, hidden 3072, 48/8 heads of 128, ffn 10752, vocab 166144
+chat template: <|im_start|> 166100, <|im_end|> 166101
+rope 128 of 128 dims, theta 1.2e+08; context 524288; head its own matrix
+per pass: wqkv 8192 rows, wo 3072 rows of 8192, wgu 21504 rows, wdown 3072 rows of 10752
+4.17 G parameters in the file
+what the dense kernels need: no q/k norm, no output gate, heads % kv a whole number
+  layer 0 done, 69 MiB, 11 s
+  layer 1 done, 138 MiB, 21 s
+  layer 2 done, 207 MiB, 31 s
+  layer 3 done, 276 MiB, 42 s
+  layer 4 done, 345 MiB, 52 s
+  layer 5 done, 414 MiB, 62 s
+  layer 6 done, 483 MiB, 73 s
+  layer 7 done, 551 MiB, 83 s
+  layer 8 done, 620 MiB, 92 s
+  layer 9 done, 689 MiB, 102 s
+  layer 10 done, 758 MiB, 112 s
+  layer 11 done, 827 MiB, 122 s
+  layer 12 done, 896 MiB, 132 s
+  layer 13 done, 965 MiB, 143 s
+  layer 14 done, 1034 MiB, 152 s
+  layer 15 done, 1103 MiB, 163 s
+  layer 16 done, 1172 MiB, 173 s
+  layer 17 done, 1241 MiB, 183 s
+  layer 18 done, 1310 MiB, 192 s
+  layer 19 done, 1379 MiB, 202 s
+  layer 20 done, 1448 MiB, 212 s
+  layer 21 done, 1516 MiB, 221 s
+  lm_head 166144 rows done, GPU part 1790 MiB, 254 s
+  embedding 166144 rows, 2064 MiB, 285 s
+  model.idx (PMDN): 135 records, 2 loop(s), weights at /data/nanbeige-4.3-3b-dense.bin
+  /home/runner/work/stationai/stationai/chat/assets_3b/model.idx
+  final_norm: ok (12288 bytes)
+  0.attn_norm: ok (12288 bytes)
+  0.mlp_norm: ok (12288 bytes)
+  0.wqkv: ok (tile of 128 rows of 8192)
+  0.wo: ok (tile of 128 rows of 3072)
+  0.wgu: ok (28901376 bytes)
+  0.wdown: ok (tile of 128 rows of 3072)
+  21.attn_norm: ok (12288 bytes)
+  21.mlp_norm: ok (12288 bytes)
+  21.wqkv: ok (tile of 128 rows of 8192)
+  21.wo: ok (tile of 128 rows of 3072)
+  21.wgu: ok (28901376 bytes)
+  21.wdown: ok (tile of 128 rows of 3072)
+  lm_head: ok (tile of 128 rows of 166144)
+  embed: ok (1728 bytes per token)
+check: 15 records compared, 0 wrong
+  /home/runner/work/stationai/stationai/chat/assets_3b/tokenizer.bin: 5348768 bytes, 166107 tokens, 296888 merges, 10 special, character level (metaspace)
+  normalizer None; pre_tokenizer Metaspace{'type': 'Metaspace', 'replacement': '▁', 'prepend_scheme': 'first', 'split': False}; decoder Sequence{'type': 'Sequence'}
+  model: type BPE, unk '<unk>', byte_fallback True, ignore_merges False, fuse_unk True; the metaspace prefix is on
+  the vocabulary is 166107 tokens; the lm_head has 37 rows past it (padding: no token has those ids)
+  (this tokenizers build cannot encode: Tokenizer; the ids were not compared)
+-rw-r--r-- 1 runner runner       5084 Dec 21 23:21 chat/assets_3b/model.idx
+-rw-r--r-- 1 runner runner    5348768 Dec 21 23:21 chat/assets_3b/tokenizer.bin
+-rw-r--r-- 1 runner runner 2164322304 Dec 21 23:21 models/nanbeige-4.3-3b-dense.bin
+-rw-r--r-- 1 runner runner      14188 Dec 21 23:21 models/nanbeige-4.3-3b-dense.json
+2.1G	models
+f66e6e89958ad44a396b724a1b1b13f6d029c113113323393c6320440e5ecf38  chat/assets_3b/model.idx
+83479089859f572eb26c537400e84dbe726209bbca4cd78086685bb76439cf46  models/nanbeige-4.3-3b-dense.json
