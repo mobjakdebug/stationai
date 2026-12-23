@@ -70,5 +70,9 @@ repository. The 9B, the 3B and Swarm install side by side (three title ids, thre
   `cat station-9b-swarm-2.0.0-full.pkg.part* > station-9b-swarm-2.0.0-full.pkg`; `ci/attach_pkg.sh` does the splitting
   and writes the lines for the release notes.
 
+The built package, as the release has it: 4 687 265 792 B, sha256 `b1602ab84afd488f70ebf54e6dbea5f6885dec3b8395fb9230aef0e4a3a3e7f0`;
+the slim one 42 270 720 B, sha256 `4779e4f4673175686093ca2c7a5ab7c2aa4480f80ba12e73ac9a0e63288b599c`; the weights
+`481e28e211c8211a06f0b2d1edbdf17996f4fe56278aa2efc5ee343c61599939`.
+
 Its Hugging Face target is `officialmobai/station-9b-swarm` (`python pc/push_to_hf.py --model swarm`): `model.idx`,
 `tokenizer.bin` and `smolswarm-9b-q4s.bin`, with the card in `hf/station-9b-swarm.md`.
