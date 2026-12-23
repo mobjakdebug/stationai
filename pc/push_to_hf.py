@@ -53,6 +53,7 @@ def main():
     ap.add_argument("--card-only", action="store_true", help="the card and the images, not the weights")
     ap.add_argument("--model", default="9b", choices=["9b", "3b"], help="which model: station-9b or station-3b")
     ap.add_argument("--repo", default="", help=f"default: {REPO} (9b), {REPO_3B} (3b)")
+    ap.add_argument("--pkg", default="", help="a package to upload too, as pkg/<its name> (the app with the weights)")
     args = ap.parse_args()
     if not args.repo:
         args.repo = REPO_3B if args.model == "3b" else REPO
@@ -63,6 +64,12 @@ def main():
         return 0                                    # not an error: the workflow runs without the secret too
 
     card, model = (CARD_3B, MODEL_3B) if args.model == "3b" else (CARD, MODEL)
+    if args.pkg:                      # the all-in-one package: over GitHub's 2 GiB an asset, so it lives here
+        pkg = Path(args.pkg)
+        if not pkg.exists():
+            print(f"--pkg {args.pkg}: not there")
+            return 1
+        model = model + [(str(pkg), f"pkg/{pkg.name}")]
     wanted = card + ([] if args.card_only else model)
     files = [(ROOT / src, dst) for src, dst in wanted]
     missing = [str(p) for p, _ in files if not p.exists()]
