@@ -3,6 +3,7 @@
     HF_TOKEN=hf_… python pc/push_to_hf.py              # everything (about 4.8 GiB the first time)
     HF_TOKEN=hf_… python pc/push_to_hf.py --card-only  # just README.md, .gitattributes and the images
     HF_TOKEN=hf_… python pc/push_to_hf.py --model 3b   # station-3b: Nanbeige4.3-3B (2.0 GiB) and its card
+    HF_TOKEN=hf_… python pc/push_to_hf.py --model swarm # station-9b-swarm: SmolSwarm-9B (4.3 GiB) and its card
 
 The repository is `officialmobai/station-9b` unless HF_REPO says otherwise; it is created if it is not there. The
 weights are what `pc/ornith_convert.py` writes into models/, so this has to run after the conversion (in CI it runs in
@@ -40,6 +41,20 @@ MODEL_3B = [
     ("models/nanbeige-4.3-3b-dense.bin", "nanbeige-4.3-3b-dense.bin"),
 ]
 REPO_3B = os.environ.get("HF_REPO_3B") or "officialmobai/station-3b"
+# Station 9B Swarm: SmolSwarm-9B, the 9B's kernels and tokenizer with its own index
+CARD_SWARM = [
+    ("hf/station-9b-swarm.md", "README.md"),
+    ("hf/.gitattributes", ".gitattributes"),
+    ("docs/ui/chat.png", "screenshots/chat.png"),
+    ("docs/ui/mark.png", "logo.png"),
+]
+MODEL_SWARM = [
+    ("chat/assets_swarm/model.idx", "model.idx"),
+    ("chat/assets/tokenizer.bin", "tokenizer.bin"),
+    ("models/smolswarm-9b-q4s.bin", "smolswarm-9b-q4s.bin"),
+]
+REPO_SWARM = os.environ.get("HF_REPO_SWARM") or "officialmobai/station-9b-swarm"
+WHICH = {"9b": (CARD, MODEL, REPO), "3b": (CARD_3B, MODEL_3B, REPO_3B), "swarm": (CARD_SWARM, MODEL_SWARM, REPO_SWARM)}
 MODEL = [
     ("chat/assets_9b/model.idx", "model.idx"),
     ("chat/assets_9b/mtp.idx", "mtp.idx"),
@@ -51,19 +66,20 @@ MODEL = [
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--card-only", action="store_true", help="the card and the images, not the weights")
-    ap.add_argument("--model", default="9b", choices=["9b", "3b"], help="which model: station-9b or station-3b")
-    ap.add_argument("--repo", default="", help=f"default: {REPO} (9b), {REPO_3B} (3b)")
+    ap.add_argument("--model", default="9b", choices=["9b", "3b", "swarm"],
+                    help="which model: station-9b, station-3b or station-9b-swarm")
+    ap.add_argument("--repo", default="", help=f"default: {REPO} (9b), {REPO_3B} (3b), {REPO_SWARM} (swarm)")
     ap.add_argument("--pkg", default="", help="a package to upload too, as pkg/<its name> (the app with the weights)")
     args = ap.parse_args()
+    card, model, repo = WHICH[args.model]
     if not args.repo:
-        args.repo = REPO_3B if args.model == "3b" else REPO
+        args.repo = repo
 
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
     if not token:
         print("HF_TOKEN is not set: nothing to push with")
         return 0                                    # not an error: the workflow runs without the secret too
 
-    card, model = (CARD_3B, MODEL_3B) if args.model == "3b" else (CARD, MODEL)
     if args.pkg:                      # the all-in-one package: over GitHub's 2 GiB an asset, so it lives here
         pkg = Path(args.pkg)
         if not pkg.exists():
