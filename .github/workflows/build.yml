@@ -7,6 +7,9 @@ name: build-station-ai-ps4
 #   package:  build two packages and keep them as artifacts:
 #               station-ai-ps4-pkg       the all-in-one one, with the weights inside (~4.6 GiB)
 #               station-ai-ps4-pkg-slim  the app on its own (~55 MB): it downloads a model on the console
+#   package3b / packageswarm: the same two packages for the 3B and for the 9B Swarm (`which=3b`, `which=swarm`).
+#             A package over 2 GiB cannot be a GitHub release asset, so it goes up as 1900 MiB parts
+#             (ci/attach_pkg.sh) and the lines that join them go into the release notes.
 #
 # Push a change to ci/build, or run the workflow by hand (it takes what the inputs say).
 #
@@ -28,9 +31,34 @@ on:
         type: boolean
         default: false
       push_hf:
-        description: "push the model to Hugging Face afterwards (needs the HF_TOKEN secret)"
+        description: "push the 9B (Ornith) model to Hugging Face afterwards (needs the HF_TOKEN secret)"
         type: boolean
         default: false
+      push_hf_3b:
+        description: "push the 3B (Nanbeige4.3-3B) model to Hugging Face (officialmobai/station-3b; needs the secret)"
+        type: boolean
+        default: false
+      push_hf_swarm:
+        description: "push the 9B Swarm (SmolSwarm-9B) model to Hugging Face (officialmobai/station-9b-swarm; needs the secret)"
+        type: boolean
+        default: false
+      swarm_gguf:
+        description: "SmolSwarm-9B's BF16 GGUF, if its weights have to be converted again"
+        type: string
+        default: "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF/resolve/main/SmolSwarm-9B-BF16.gguf"
+      gguf:
+        description: "the 3B's BF16 GGUF, if its weights have to be converted again (a URL or a path)"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf"
+      tj:
+        description: "the 3B's tokenizer.json (its token list and merges)"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B/resolve/main/tokenizer.json"
+      which:
+        description: "which model to package: both (9B + 3B), the 9B, the 3B, or the 9B Swarm"
+        type: choice
+        options: [both, 9b, 3b, swarm]
+        default: both
       release_tag:
         description: "attach the app-only package to this GitHub release (e.g. v1.23; the release must exist)"
         type: string
@@ -63,6 +91,8 @@ jobs:
         run: |
           python tests/gguf_test.py
           python tests/ornith_layout_test.py
+          python tests/dense_convert_test.py
+          python tests/ptok_test.py
 
       - name: host tests (the API's protocol, its jobs, and the PNG reader), with gcc, no toolchain
         run: |
@@ -71,7 +101,8 @@ jobs:
           gcc -std=gnu99 -Wall -Wextra -g -fsanitize=address,undefined -I chat tests/api_proto_test.c chat/api_proto.c -o build/api_proto_test
           gcc -std=gnu99 -Wall -Wextra -g -fsanitize=address,undefined -I chat tests/api_run_test.c chat/api_proto.c -o build/api_run_test
           gcc -std=c99 -Wall -Wextra -g -fsanitize=address,undefined -I chat tests/img_test.c chat/img.c chat/png.c -o build/img_test
-          build/api_proto_test && build/api_run_test && build/img_test
+          gcc -std=gnu99 -Wall -Wextra -g -fsanitize=address,undefined -I chat tests/tok_encode_test.c chat/tokenizer.c -o build/tok_encode_test
+          build/api_proto_test && build/api_run_test && build/img_test && build/tok_encode_test
 
       - name: tools (OpenOrbis + Zig)
         timeout-minutes: 20
@@ -82,13 +113,26 @@ jobs:
       - name: the GPU kernels, from shaders/ (the C code has to agree with them)
         run: |
           set -o pipefail
-          python pc/export_kernels_9b.py 2>&1 | tail -20
+          python pc/export_kernels_9b.py 2>&1 | tee kernels.txt | tail -20
+          python pc/export_kernels_3b.py 2>&1 | tee -a kernels.txt | tail -20
 
       - name: compile without weights (this only proves the C code builds)
         run: |
           set -o pipefail
           python build_chat.py --no-package 2>&1 | tee compile.txt
           ls -l build/chat/ build/chat/pkg/ | head -30
+
+      - name: compile the 3B (the dense decoder, PMDN, TurboQuant at 128 dims)
+        run: |
+          set -o pipefail
+          python build_chat.py --3b --no-package 2>&1 | tee compile3b.txt
+          ls -l chat/assets_3b/ | head
+
+      - name: compile the 9B Swarm -- SmolSwarm-9B, the same kernels, its own index
+        run: |
+          set -o pipefail
+          python build_chat.py --swarm --no-package 2>&1 | tee compile-swarm.txt
+          ls -l chat/assets_swarm/ | head
 
       - name: keep the logs
         if: always()
@@ -101,7 +145,7 @@ jobs:
       - name: say why it failed
         if: failure()
         run: |
-          for f in compile.txt; do
+          for f in compile.txt compile3b.txt compile-swarm.txt kernels.txt; do
             [ -f "$f" ] || continue
             tail -c 4000 "$f" | sed 's/\\r//g' | while IFS= read -r line; do echo "::error title=compile::$line"; done
           done
@@ -119,7 +163,7 @@ jobs:
   convert:
     name: convert Ornith-1.5-9B
     needs: compile
-    if: ${{ inputs.no_package != true }}
+    if: ${{ inputs.no_package != true && inputs.which != '3b' && inputs.which != 'swarm' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -214,10 +258,340 @@ jobs:
           for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
           bash ci/publish.sh "$d" "${{ github.workflow }} ${{ github.run_id }} (convert)"
 
+  package3b:
+    name: package 3B
+    needs: compile
+    if: ${{ inputs.no_package != true && inputs.which != '9b' && inputs.which != 'swarm' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/local/share/powershell /opt/microsoft /usr/lib/R \
+                      /usr/local/lib/node_modules /opt/az /usr/local/aws-cli
+          sudo apt-get clean
+          df -h /
+
+      # the weights the probe's dense job converted (same cache key), or a fresh conversion when they are gone
+      - uses: actions/cache/restore@v4
+        with:
+          path: models
+          key: dense-nanbeige-4.3-3b-dense-${{ hashFiles('pc/dense_convert.py', 'pc/q4.py', 'pc/q3.py', 'pc/ornith_convert.py') }}
+          restore-keys: dense-nanbeige-4.3-3b-dense-
+
+      - name: the weights, or the conversion
+        run: |
+          set -o pipefail
+          if [ -f models/nanbeige-4.3-3b-dense.bin ]; then
+            ls -l models/ chat/assets_3b/
+          else
+            python pc/dense_convert.py convert --gguf "${{ inputs.gguf }}" --name nanbeige-4.3-3b-dense 2>&1 | tee -a package3b.txt
+            python pc/dense_convert.py tokenizer --gguf "${{ inputs.gguf }}" --tj "${{ inputs.tj }}" 2>&1 | tee -a package3b.txt
+          fi
+          python pc/dense_convert.py verify --bin models/nanbeige-4.3-3b-dense.bin --idx chat/assets_3b/model.idx 2>&1 | tee -a package3b.txt
+
+      - name: tools (OpenOrbis + Zig)
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          python pc/ci_toolchain.py 2>&1 | tee toolchain.txt
+
+      - name: the GPU kernels of the 3B, from shaders/
+        run: |
+          set -o pipefail
+          python pc/export_kernels_3b.py 2>&1 | tail -20
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: a PkgTool with the PlayGo estimate fixed
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python pc/ci_pkgtool.py 2>&1 | tee pkgtool.txt
+
+      - name: build the app-only package without the weights
+        run: |
+          set -o pipefail
+          python build_chat.py --3b --slim 2>&1 | tee -a slim3b.txt
+
+      - name: keep the app-only package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-3b-ps4-pkg-slim
+          path: build/chat/slim/*-slim.pkg
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: attach the app-only package to the release
+        if: ${{ success() && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          f=$(ls build/chat/slim/*-slim.pkg | head -1)
+          to="station-3b-${TAG#v}-slim.pkg"
+          cp "$f" "$to"
+          ls -l "$f" "$to"
+          gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" "$to" --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+
+      - name: build the all-in-one package (2.0 GiB of weights inside)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python build_chat.py --3b --full 2>&1 | tee -a package3b.txt
+
+      - name: keep the all-in-one package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-3b-ps4-pkg
+          path: build/chat/*.pkg
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: attach the all-in-one package to the release (over 2 GiB an asset, it goes in parts)
+        if: ${{ success() && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: bash ci/attach_pkg.sh "$TAG" "$(ls build/chat/*.pkg | head -1)" "station-3b-${TAG#v}-full.pkg"
+
+      - name: push the model to Hugging Face
+        if: ${{ inputs.push_hf_3b && !cancelled() }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -o pipefail
+          pip install -q huggingface_hub
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::warning title=Hugging Face::the HF_TOKEN secret is not set, so the weights did not go up to officialmobai/station-3b. Add it in Settings -> Secrets and variables -> Actions."
+          fi
+          pkg=$(ls build/chat/*.pkg 2>/dev/null | head -1 || true)
+          extra=""
+          [ -n "$pkg" ] && extra="--pkg $pkg"
+          python pc/push_to_hf.py --model 3b $extra 2>&1 | tee -a huggingface3b.txt
+
+      - name: what was built
+        if: always()
+        run: |
+          {
+            echo "### station-3b (${{ github.sha }})"
+            ls -l build/chat/*.pkg build/chat/slim/*.pkg models/*.bin chat/assets_3b/ 2>/dev/null || true
+            for f in build/chat/*.pkg build/chat/slim/*.pkg models/*.bin chat/assets_3b/*.idx; do
+              [ -f "$f" ] && echo "$(sha256sum "$f")"
+            done
+            df -h /
+          } | tee -a summary3b.txt
+
+      - name: keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package3b-logs
+          path: "*.txt"
+          if-no-files-found: ignore
+
+      - name: say why it failed
+        if: failure()
+        run: |
+          for f in package3b.txt slim3b.txt summary3b.txt; do
+            [ -f "$f" ] || continue
+            tail -c 4000 "$f" | sed 's/\\r//g' | while IFS= read -r line; do echo "::error title=package3b::$line"; done
+          done
+
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-package3b"
+          mkdir -p "$d"
+          for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
+          bash ci/publish.sh "$d" "${{ github.workflow }} ${{ github.run_id }} (package3b)"
+
+  packageswarm:
+    name: package the 9B Swarm
+    needs: compile
+    if: ${{ inputs.no_package != true && inputs.which == 'swarm' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/local/share/powershell /opt/microsoft /usr/lib/R \
+                      /usr/local/lib/node_modules /opt/az /usr/local/aws-cli
+          sudo apt-get clean
+          df -h /
+
+      # the weights the probe's swarm job converted (same cache key), or a fresh conversion
+      - uses: actions/cache/restore@v4
+        with:
+          path: models
+          key: swarm-${{ hashFiles('pc/ornith_convert.py', 'pc/q4.py', 'pc/q3.py') }}
+          restore-keys: swarm-
+
+      - name: the weights, or the conversion (the 9B's converter, no MTP head to cut)
+        run: |
+          set -o pipefail
+          if [ -f models/smolswarm-9b-q4s.bin ]; then
+            ls -l models/ chat/assets_swarm/
+          else
+            python pc/ornith_convert.py convert --file "${{ inputs.swarm_gguf }}" \
+              --name smolswarm-9b-q4s --mtp-name smolswarm-9b-mtp --idx chat/assets_swarm --no-mtp \
+              2>&1 | tee -a packageswarm.txt
+          fi
+
+      - name: tools (OpenOrbis + Zig)
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          python pc/ci_toolchain.py 2>&1 | tee toolchain.txt
+
+      - name: the GPU kernels (the 9B's own, since SmolSwarm is a qwen35 like it, DeltaNet layers and all)
+        run: |
+          set -o pipefail
+          python pc/export_kernels_9b.py 2>&1 | tail -20
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: a PkgTool with the PlayGo estimate fixed
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python pc/ci_pkgtool.py 2>&1 | tee pkgtool.txt
+
+      - name: build the app-only package without the weights
+        run: |
+          set -o pipefail
+          python build_chat.py --swarm --slim 2>&1 | tee -a slimswarm.txt
+
+      - name: keep the app-only package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-9b-swarm-ps4-pkg-slim
+          path: build/chat/slim/*-slim.pkg
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: attach the app-only package to the release
+        if: ${{ success() && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          f=$(ls build/chat/slim/*-slim.pkg | head -1)
+          ver=${TAG#v}; ver=${ver%-swarm}
+          to="station-9b-swarm-$ver-slim.pkg"
+          cp "$f" "$to"
+          ls -l "$f" "$to"
+          gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" "$to" --clobber
+
+      - name: build the all-in-one package (the 4.6 GiB of weights inside)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python build_chat.py --swarm --full 2>&1 | tee -a packageswarm.txt
+
+      - name: keep the all-in-one package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-9b-swarm-ps4-pkg
+          path: build/chat/*.pkg
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: attach the all-in-one package to the release (over 2 GiB an asset, it goes in parts)
+        if: ${{ success() && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          ver=${TAG#v}; ver=${ver%-swarm}          # v2.0.0-swarm is the release, 2.0.0 is the version
+          bash ci/attach_pkg.sh "$TAG" "$(ls build/chat/*.pkg | head -1)" "station-9b-swarm-$ver-full.pkg"
+
+      - name: push the model to Hugging Face
+        if: ${{ inputs.push_hf_swarm && !cancelled() }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -o pipefail
+          pip install -q huggingface_hub
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::warning title=Hugging Face::the HF_TOKEN secret is not set, so the weights did not go up to officialmobai/station-9b-swarm."
+          fi
+          pkg=$(ls build/chat/*.pkg 2>/dev/null | head -1 || true)
+          extra=""
+          [ -n "$pkg" ] && extra="--pkg $pkg"
+          python pc/push_to_hf.py --model swarm $extra 2>&1 | tee -a huggingfaceswarm.txt
+
+      - name: what was built
+        if: always()
+        run: |
+          {
+            echo "### station-9b-swarm (${{ github.sha }})"
+            ls -l build/chat/*.pkg build/chat/slim/*-slim.pkg models/smolswarm* chat/assets_swarm/ 2>/dev/null || true
+            for f in build/chat/*.pkg build/chat/slim/*-slim.pkg models/smolswarm-9b-q4s.bin chat/assets_swarm/model.idx; do
+              [ -f "$f" ] && echo "$(sha256sum "$f")"
+            done
+            df -h /
+          } | tee -a summaryswarm.txt
+
+      - name: keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packageswarm-logs
+          path: "*.txt"
+          if-no-files-found: ignore
+
+      - name: say why it failed
+        if: failure()
+        run: |
+          for f in packageswarm.txt slimswarm.txt pkgtool.txt summaryswarm.txt; do
+            [ -f "$f" ] || continue
+            tail -c 4000 "$f" | sed 's/\\r//g' | while IFS= read -r line; do echo "::error title=packageswarm::$line"; done
+          done
+
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-packageswarm"
+          mkdir -p "$d"
+          for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
+          bash ci/publish.sh "$d" "${{ github.workflow }} ${{ github.run_id }} (packageswarm)"
+
   package:
     name: package
     needs: [compile, convert]
-    if: ${{ inputs.no_package != true }}
+    if: ${{ inputs.no_package != true && inputs.which != '3b' && inputs.which != 'swarm' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -275,7 +649,7 @@ jobs:
 
       # The app, with no weights in it: on first start it offers to download a model from Hugging Face (chat/dl.c)
       # and from then on runs from /data/models. It is the small one, and the one that proves the downloader works.
-      - name: build the app-only package (no weights)
+      - name: build the app-only package without the weights
         run: |
           set -o pipefail
           python build_chat.py --slim 2>&1 | tee slim.txt

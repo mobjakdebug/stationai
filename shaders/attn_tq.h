@@ -20,25 +20,35 @@
 // context is blocks * TQ_SEQ positions), and blocks 1.. of all the layers are one contiguous run, which is what voice
 // mode lends to S3Gen. `stride` 0, or one block, keeps everything in the first block, as an 8K cache always did.
 
-#define TQ_D 256
+#define TQ_D HEAD_DIM                          // 256 for the 9B, 128 for the 3B
 #define TQ_WORDS (TQ_D / 8)
+#define TQ_EPT (TQ_D / 64)                       // elements of a head per thread, with 64 threads
 #define TQ_SEQ MAX_SEQ                           // positions per block (the engine's granularity: 8192)
 #define TQ_KSC(kc, n_kv) ((global float*)((global uint*)(kc) + (ulong)(n_kv) * TQ_WORDS * TQ_SEQ))
 #define TQ_VSC(vc, n_kv) ((global float*)((global uchar*)(vc) + (ulong)TQ_SEQ * (n_kv) * (TQ_D / 2)))
 #define TQ_AT(c, p) ((global void*)((global uchar*)(c) + (ulong)((p) / TQ_SEQ) * stride))
 
-// x[m] = element j + 64 m of a 256-vector held by 64 threads (one wave). Multiplies it by the signs, then applies
-// the unnormalised Walsh-Hadamard transform (natural order): strides 64 and 128 inside each thread, 1 .. 32
-// through hv.
+// x[m] = element j + 64 m of a head held by 64 threads (one wave). Multiplies it by the signs, then applies the
+// unnormalised Walsh-Hadamard transform (natural order): the strides 64, 128 .. TQ_D / 2 inside each thread (a
+// TQ_EPT-point transform over m), 1 .. 32 through hv. TQ_D 256: two strides, four elements a thread. 128: one
+// stride, two.
 static void tq_rotate64(local float* hv, float* x, uint j, global const uint* restrict sign) {
-    for (uint m = 0; m < 4; m++)
-        if (sign[(j >> 5) + 2 * m] >> (j & 31) & 1) x[m] = -x[m];
+    for (uint m = 0; m < TQ_EPT; m++) {
+        uint d = j + 64 * m;
+        if (sign[d >> 5] >> (d & 31) & 1) x[m] = -x[m];
+    }
+#if TQ_EPT == 4
     float a0 = x[0] + x[1], a1 = x[0] - x[1], a2 = x[2] + x[3], a3 = x[2] - x[3];
     x[0] = a0 + a2, x[2] = a0 - a2, x[1] = a1 + a3, x[3] = a1 - a3;
+#elif TQ_EPT == 2
+    float a0 = x[0] + x[1];
+    x[1] = x[0] - x[1];
+    x[0] = a0;
+#endif
     for (uint h = 1; h < 64; h <<= 1) {
-        for (uint m = 0; m < 4; m++) hv[j + 64 * m] = x[m];
+        for (uint m = 0; m < TQ_EPT; m++) hv[j + 64 * m] = x[m];
         BARRIER();
-        for (uint m = 0; m < 4; m++) {
+        for (uint m = 0; m < TQ_EPT; m++) {
             float o = hv[(j ^ h) + 64 * m];
             x[m] = (j & h) ? o - x[m] : x[m] + o;
         }
@@ -62,15 +72,15 @@ void qk_rope_cache_tq(global float* qkv, global const float* q_norm, global cons
     local float red[64];
     local float hv[TQ_D];
     local uint cd[TQ_D];
-    global const uint* restrict sign = (global const uint*)tq + 32;
+    global const uint* restrict sign = (global const uint*)tq + 32;   // TQ_D sign bits: 8 words, or 4
     uint g = GID, j = LID, lp = pos % TQ_SEQ;   // position within its block of the cache
     kcache = (global uint*)TQ_AT(kcache, pos);
     vcache = (global uchar*)TQ_AT(vcache, pos);
-    float x[4];
+    float x[TQ_EPT];
     int is_v = g >= n_heads + n_kv;
     global float* h = qkv + g * TQ_D;
     float ss = 0.0f;
-    for (uint m = 0; m < 4; m++) {
+    for (uint m = 0; m < TQ_EPT; m++) {
         x[m] = h[j + 64 * m];
         ss += x[m] * x[m];
     }
@@ -82,15 +92,19 @@ void qk_rope_cache_tq(global float* qkv, global const float* q_norm, global cons
             BARRIER();
         }
         float r = rsq(red[0] / (float)TQ_D + eps);
+#ifndef ATTN_NO_QK_NORM
         global const float* w = g < n_heads ? q_norm : k_norm;
-        for (uint m = 0; m < 4; m++) {
+        for (uint m = 0; m < TQ_EPT; m++) {
             x[m] *= r * w[j + 64 * m];
             hv[j + 64 * m] = x[m];
         }
+#else
+        for (uint m = 0; m < TQ_EPT; m++) hv[j + 64 * m] = x[m];
+#endif
         BARRIER();
         const uint rh = ROPE_DIM / 2;
         global const float* rp = rope + (ulong)pos * ROPE_DIM;
-        for (uint m = 0; m < 4; m++) {
+        for (uint m = 0; m < TQ_EPT; m++) {
             uint i = j + 64 * m;
             if (i < ROPE_DIM) {
                 float c = rp[i % rh], s = rp[rh + i % rh];
@@ -100,13 +114,14 @@ void qk_rope_cache_tq(global float* qkv, global const float* q_norm, global cons
         BARRIER();
     }
     tq_rotate64(hv, x, j, sign);
-    for (uint m = 0; m < 4; m++) x[m] *= 0.0625f;
+    for (uint m = 0; m < TQ_EPT; m++) x[m] *= 0.0625f;
     if (g < n_heads) {
-        for (uint m = 0; m < 4; m++) h[j + 64 * m] = x[m];
+        for (uint m = 0; m < TQ_EPT; m++) h[j + 64 * m] = x[m];
         return;
     }
     // |x'| over the group, then the indices
-    ss = x[0] * x[0] + x[1] * x[1] + x[2] * x[2] + x[3] * x[3];
+    ss = 0.0f;
+    for (uint m = 0; m < TQ_EPT; m++) ss += x[m] * x[m];
     red[j] = ss;
     BARRIER();
     for (uint s = 32; s > 0; s >>= 1) {
@@ -115,7 +130,7 @@ void qk_rope_cache_tq(global float* qkv, global const float* q_norm, global cons
     }
     float norm = __builtin_sqrtf(red[0]);
     float inv = norm > 0.0f ? 16.0f / norm : 0.0f;
-    for (uint m = 0; m < 4; m++) cd[j + 64 * m] = tq_code(x[m] * inv, tq + 16);
+    for (uint m = 0; m < TQ_EPT; m++) cd[j + 64 * m] = tq_code(x[m] * inv, tq + 16);
     BARRIER();
     if (!is_v) {
         uint kv = g - n_heads;
@@ -160,7 +175,7 @@ void attn_part_tq(global const float* q, global const uint* kcache, global const
     BARRIER();
 
     float a[GQ_MAX] = {0.0f, 0.0f, 0.0f, 0.0f};
-    if (lane < cnt) {
+    if (lane < cnt && wv * 64 < TQ_D) {   // (a head of 128 fills two waves; the other two only carry v positions)
         global const uint* k = kcache + ((ulong)kv * TQ_WORDS + wv * 8) * TQ_SEQ + lp0 + lane;
         uint wd[8];
 #pragma unroll
@@ -202,7 +217,9 @@ void attn_part_tq(global const float* q, global const uint* kcache, global const
     float o[GQ_MAX][4];
     for (uint h = 0; h < GQ_MAX; h++)
         for (uint d = 0; d < 4; d++) o[h][d] = 0.0f;
-    global const ushort* v = (global const ushort*)vcache + ((ulong)lp0 * n_kv + kv) * (TQ_D / 4) + lane;
+    // (a (position, kv head) value is TQ_D / 4 ushorts: 64 words' worth for 256, so lane < 32 for 128)
+    uint vl = lane < TQ_D / 4 ? lane : TQ_D / 4 - 1;
+    global const ushort* v = (global const ushort*)vcache + ((ulong)lp0 * n_kv + kv) * (TQ_D / 4) + vl;
     global const float* vsc = TQ_VSC(vcache, n_kv) + (ulong)lp0 * n_kv + kv;
 #pragma unroll
     for (uint j = 0; j < ATT_BLOCK / 4; j++) {
@@ -211,13 +228,16 @@ void attn_part_tq(global const float* q, global const uint* kcache, global const
         float s = vsc[(ulong)jc * n_kv];
         float vf[4];
         for (uint d = 0; d < 4; d++) vf[d] = cb[(u >> (4 * d)) & 15];
+        if (lane >= TQ_D / 4)   // no such dimension: this lane only helps the waves' reduction
+            for (uint d = 0; d < 4; d++) vf[d] = 0.0f;
         for (uint h = 0; h < GQ_MAX; h++) {
             float ww = w[h][jj] * s;
             for (uint d = 0; d < 4; d++) o[h][d] += ww * vf[d];
         }
     }
-    for (uint h = 0; h < GQ_MAX; h++)
-        for (uint d = 0; d < 4; d++) acc[wv][h][4 * lane + d] = o[h][d];
+    if (4 * lane < TQ_D)   // 64 lanes x 4 dims cover a head of 256 exactly, one of 128 with half of them
+        for (uint h = 0; h < GQ_MAX; h++)
+            for (uint d = 0; d < 4; d++) acc[wv][h][4 * lane + d] = o[h][d];
     BARRIER();
     for (uint i = t; i < gq * TQ_D; i += 256) {
         uint h = i / TQ_D, d = i % TQ_D, qh = kv * gq + h;

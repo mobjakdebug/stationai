@@ -1,0 +1,15 @@
+### station-9b-swarm (de9c105c8bd144b9b4db6c18e98cbe8f5f095a3f)
+-rw-r--r-- 1 runner runner 4687265792 Dec 23 11:41 build/chat/IV0000-STAI00003_00-STATIONAI0000004.pkg
+-rw-r--r-- 1 runner runner   42270720 Dec 23 11:40 build/chat/slim/IV0000-STAI00003_00-STATIONAI0000004-slim.pkg
+-rw-r--r-- 2 runner runner 4641752088 Dec 21 23:40 models/smolswarm-9b-q4s.bin
+-rw-r--r-- 1 runner runner      28386 Dec 21 23:40 models/smolswarm-9b-q4s.json
+
+chat/assets_swarm/:
+total 12
+-rw-r--r-- 1 runner runner 11312 Dec 23 11:35 model.idx
+b1602ab84afd488f70ebf54e6dbea5f6885dec3b8395fb9230aef0e4a3a3e7f0  build/chat/IV0000-STAI00003_00-STATIONAI0000004.pkg
+4779e4f4673175686093ca2c7a5ab7c2aa4480f80ba12e73ac9a0e63288b599c  build/chat/slim/IV0000-STAI00003_00-STATIONAI0000004-slim.pkg
+481e28e211c8211a06f0b2d1edbdf17996f4fe56278aa2efc5ee343c61599939  models/smolswarm-9b-q4s.bin
+662d48a3df815fdd77a98921ce594c37808522bb77f3775cb95d9ed01ff785c7  chat/assets_swarm/model.idx
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   57G   88G  40% /

@@ -323,6 +323,8 @@ void mul_sigmoid_rows(global float* x, global const float* g, uint n, uint ldg, 
     x[i] = x[i] / (1.0f + exp_(-g[(ulong)v * ldg + j]));
 }
 
+// (DK, DV of the hybrid decoder: a dense model -- dense_decoder.cl -- defines SPEC_NO_DELTA and has neither)
+#ifndef SPEC_NO_DELTA
 // conv_silu (qwen35.cl) for `rows` consecutive tokens: channel c keeps its 3 inputs of state in registers.
 // x rows of ldx floats (the first n channels are q, k, v).
 kernel __attribute__((reqd_work_group_size(256, 1, 1)))
@@ -421,4 +423,4 @@ void delta_rows(global const float* x, global const float* A, global const float
 #pragma unroll
     for (uint i = 0; i < 64; i++) S[(ulong)i * DV] = st[i];
 }
-
+#endif

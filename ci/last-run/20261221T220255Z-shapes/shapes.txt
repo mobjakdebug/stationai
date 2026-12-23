@@ -1,0 +1,116 @@
+probing: HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B
+
+== HuggingFaceSwarms/SmolSwarm-9B ==
+(no GGUF: config.json + the tensor index)
+-- config.json --
+  architectures = ['Qwen3_5ForConditionalGeneration']
+  dtype = bfloat16
+  eos_token_id = 248046
+  image_token_id = 248056
+  model_type = qwen3_5
+  pad_token_id = 248044
+  text_config:
+    attention_bias = false
+    attention_dropout = 0
+    attn_output_gate = true
+    bos_token_id = None
+    dtype = bfloat16
+    eos_token_id = 248046
+    full_attention_interval = 4
+    head_dim = 256
+    hidden_act = silu
+    hidden_size = 4096
+    initializer_range = 0.02
+    intermediate_size = 12288
+    layer_types = [32 values]
+    linear_conv_kernel_dim = 4
+    linear_key_head_dim = 128
+    linear_num_key_heads = 16
+    linear_num_value_heads = 32
+    linear_value_head_dim = 128
+    mamba_ssm_dtype = float32
+    max_position_embeddings = 262144
+    mlp_only_layers = []
+    model_type = qwen3_5_text
+    mtp_num_hidden_layers = 1
+    mtp_use_dedicated_embeddings = false
+    num_attention_heads = 16
+    num_hidden_layers = 32
+    num_key_value_heads = 4
+    pad_token_id = 248044
+    partial_rotary_factor = 0.25
+    rms_norm_eps = 1e-06
+    rope_parameters = {'mrope_interleaved': True, 'mrope_section': [11, 11, 10], 'partial_rotary_factor': 0.25, 'rope_theta': 10000000, 'rope_type': 'default'}
+    tie_word_embeddings = false
+    use_cache = true
+    vocab_size = 248320
+  tie_word_embeddings = false
+  transformers_version = 5.13.0.dev0
+  use_cache = false
+  video_token_id = 248057
+  vision_end_token_id = 248054
+  vision_start_token_id = 248053
+-- files -- 18: .gitattributes, README.md, chat_template.jinja, config.json, figures/accuracy-vs-tokens.png, figures/aops-400.png, figures/pi-swarm-demo.mp4, figures/smallmath-600.png, figures/smolswarm-banner.png, generation_config.json, merges.txt, model.safetensors, and 6 more
+-- what the app's kernels need --
+  layers 32, hidden 4096, heads 16, kv 4, head_dim 256, ffn 12288, context 262144
+  dense (transformer)
+  - head_dim 256 -> shaders/qwen35.cl family
+  - GQA 16/4 = 4 (fits)
+  - NO q/k norm: the dense layout must skip them, or the kernels need a variant
+  - output head separate (untied)
+
+== Nanbeige/Nanbeige4.3-3B ==
+(no GGUF: config.json + the tensor index)
+-- config.json --
+  architectures = ['NanbeigeForCausalLM']
+  attention_bias = false
+  attention_dropout = 0
+  bos_token_id = 166100
+  eos_token_id = 166101
+  head_dim = 128
+  hidden_act = silu
+  hidden_size = 3072
+  initializer_range = 0.02
+  intermediate_size = 10752
+  kv_channels = 128
+  max_length = None
+  max_position_embeddings = 524288
+  model_type = nanbeige
+  num_attention_heads = 48
+  num_hidden_layers = 22
+  num_key_value_heads = 8
+  num_loops = 2
+  pad_token_id = 0
+  pretraining_tp = 1
+  rms_norm_eps = 1e-05
+  rope_scaling = None
+  rope_theta = 120000000
+  skip_loop_final_norm = false
+  tie_word_embeddings = false
+  torch_dtype = bfloat16
+  transformers_version = 4.51.1
+  use_cache = true
+  vocab_size = 166144
+  embd_pdrop = 0
+  resid_pdrop = 0
+-- files -- 19: .conversion_complete, .gitattributes, README.md, added_tokens.json, config.json, configuration_nanbeige.py, figures/logo_nanbeige.png, figures/nanbeige43_3b_home_figure_2x4.png, figures/wechat.png, generation_config.json, model-00001-of-00002.safetensors, model-00002-of-00002.safetensors, and 7 more
+-- tensors (201) by role --
+  input_layernorm.weight              22x
+  lm_head.weight                       1x
+  mlp.down_proj.weight                22x
+  mlp.gate_proj.weight                22x
+  mlp.up_proj.weight                  22x
+  model.embed_tokens.weight            1x
+  model.norm.weight                    1x
+  post_attention_layernorm.weight     22x
+  self_attn.k_proj.weight             22x
+  self_attn.o_proj.weight             22x
+  self_attn.q_proj.weight             22x
+  self_attn.v_proj.weight             22x
+-- what the app's kernels need --
+  layers 22, hidden 3072, heads 48, kv 8, head_dim 128, ffn 10752, context 524288
+  dense (transformer)
+  - head_dim 128 -> shaders/qwen3.cl family
+  - heads/kv = 48/8: chat/engine.c wants a whole ratio <= 4
+  - NO q/k norm: the dense layout must skip them, or the kernels need a variant
+  - output head separate (untied)

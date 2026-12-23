@@ -1,0 +1,2 @@
+kernels.bin: 131 kernels from chat_lab.cl, 412228 bytes of code
+kernels.bin: 123 kernels from chat3b.cl, 393056 bytes of code

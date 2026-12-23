@@ -1,0 +1,16 @@
+### station-3b (2927956273baeda2582adbf35708b0c0cdde0549)
+-rw-r--r-- 1 runner runner 2207907840 Dec 23 11:02 build/chat/IV0000-STAI00002_00-STATIONAI0000003.pkg
+-rw-r--r-- 1 runner runner   42008576 Dec 23 11:01 build/chat/slim/IV0000-STAI00002_00-STATIONAI0000003-slim.pkg
+-rw-r--r-- 2 runner runner 2164322304 Dec 21 23:38 models/nanbeige-4.3-3b-dense.bin
+
+chat/assets_3b/:
+total 5624
+-rw-r--r-- 1 runner runner  399464 Dec 23 11:01 kernels.bin
+-rw-r--r-- 1 runner runner    5084 Dec 23 10:58 model.idx
+-rw-r--r-- 1 runner runner 5348768 Dec 23 10:58 tokenizer.bin
+083951c20162b1717395e6ed04f16783629b6e87e23ad6f26c79f95bcee18bc4  build/chat/IV0000-STAI00002_00-STATIONAI0000003.pkg
+3e7b5cb924dba6f57ad744fa342b1608469705205f2726a39ffec9ecaafa4a9d  build/chat/slim/IV0000-STAI00002_00-STATIONAI0000003-slim.pkg
+a2a7d31d8126cb6eb6c8bc27407f209c0bfb08d6199de4f6ea50f3aef8db37ae  models/nanbeige-4.3-3b-dense.bin
+f66e6e89958ad44a396b724a1b1b13f6d029c113113323393c6320440e5ecf38  chat/assets_3b/model.idx
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   48G   97G  34% /
