@@ -1,0 +1,11 @@
+
+**`station-9b-swarm-2.0.0-full.pkg`** is 4470 MiB and GitHub stops at 2 GiB an asset, so it is here as 3 parts,
+1900 MiB each. Join them back on your PC:
+
+```
+cat station-9b-swarm-2.0.0-full.pkg.part* > station-9b-swarm-2.0.0-full.pkg
+sha256sum station-9b-swarm-2.0.0-full.pkg
+b1602ab84afd488f70ebf54e6dbea5f6885dec3b8395fb9230aef0e4a3a3e7f0
+```
+
+The joined file is the package as it was built: copy it to the console as it is.
