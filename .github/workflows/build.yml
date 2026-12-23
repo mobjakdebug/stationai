@@ -360,15 +360,32 @@ jobs:
           set -euo pipefail
           f=$(ls build/chat/*.pkg | head -1)
           size=$(stat -c %s "$f")
+          sha=$(sha256sum "$f" | cut -d' ' -f1)
           limit=$((2 * 1024 * 1024 * 1024))
           echo "the all-in-one package is $size B, GitHub allows $limit B an asset"
-          if [ "$size" -gt "$limit" ]; then
-            echo "::warning title=release::the all-in-one package is $((size / 1048576)) MiB, over GitHub's 2 GiB an asset. It stays in this run's artifact (station-3b-ps4-pkg) and goes up to Hugging Face with the model."
-            exit 0
-          fi
           to="station-3b-${TAG#v}-full.pkg"
-          cp "$f" "$to"
-          gh release upload "$TAG" "$to" --clobber
+          if [ "$size" -gt "$limit" ]; then
+            # GitHub refuses an asset over 2 GiB, so the package goes up in parts you join back with cat
+            rm -f "$to".part*
+            split -b 1900M -d "$f" "$to.part"
+            for part in "$to".part*; do
+              echo "$(stat -c %s "$part") B in $part"
+              gh release upload "$TAG" "$part" --clobber
+            done
+            parts=$(ls "$to".part* | wc -l)
+            {
+              echo ""
+              echo "The all-in-one 3B package is $((size / 1048576)) MiB, and GitHub stops at 2 GiB an asset, so it is here as **$parts parts**. Join them back:"
+              echo ""
+              echo '```'
+              echo "cat station-3b-${TAG#v}-full.pkg.part* > station-3b-${TAG#v}-full.pkg"
+              echo "sha256sum station-3b-${TAG#v}-full.pkg   # $sha"
+              echo '```'
+            } > pkg-parts.md
+          else
+            cp "$f" "$to"
+            gh release upload "$TAG" "$to" --clobber
+          fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
 
       - name: push the model to Hugging Face
@@ -378,6 +395,9 @@ jobs:
         run: |
           set -o pipefail
           pip install -q huggingface_hub
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::warning title=Hugging Face::the HF_TOKEN secret is not set, so the weights did not go up to officialmobai/station-3b. Add it in Settings -> Secrets and variables -> Actions."
+          fi
           pkg=$(ls build/chat/*.pkg 2>/dev/null | head -1 || true)
           extra=""
           [ -n "$pkg" ] && extra="--pkg $pkg"
