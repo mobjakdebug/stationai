@@ -7,6 +7,9 @@ name: build-station-ai-ps4
 #   package:  build two packages and keep them as artifacts:
 #               station-ai-ps4-pkg       the all-in-one one, with the weights inside (~4.6 GiB)
 #               station-ai-ps4-pkg-slim  the app on its own (~55 MB): it downloads a model on the console
+#   package3b / packageswarm: the same two packages for the 3B and for the 9B Swarm (`which=3b`, `which=swarm`).
+#             A package over 2 GiB cannot be a GitHub release asset, so it goes up as 1900 MiB parts
+#             (ci/attach_pkg.sh) and the lines that join them go into the release notes.
 #
 # Push a change to ci/build, or run the workflow by hand (it takes what the inputs say).
 #
@@ -414,20 +417,10 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
-          set -e
           d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-package3b"
           mkdir -p "$d"
           for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "$d"
-          git diff --cached --quiet && exit 0
-          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (package3b)"
-          for i in 1 2 3 4 5; do
-            git fetch -q origin "$BRANCH" || true
-            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
-            git push -q origin "HEAD:$BRANCH" && break || sleep 10
-          done
+          bash ci/publish.sh "$d" "${{ github.workflow }} ${{ github.run_id }} (package3b)"
 
   packageswarm:
     name: package the 9B Swarm
@@ -511,7 +504,8 @@ jobs:
         run: |
           set -euo pipefail
           f=$(ls build/chat/slim/*-slim.pkg | head -1)
-          to="station-9b-swarm-${TAG#v}-slim.pkg"
+          ver=${TAG#v}; ver=${ver%-swarm}
+          to="station-9b-swarm-$ver-slim.pkg"
           cp "$f" "$to"
           ls -l "$f" "$to"
           gh release view "$TAG" >/dev/null
@@ -537,7 +531,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.release_tag }}
-        run: bash ci/attach_pkg.sh "$TAG" "$(ls build/chat/*.pkg | head -1)" "station-9b-swarm-${TAG#v}-full.pkg"
+        run: |
+          ver=${TAG#v}; ver=${ver%-swarm}          # v2.0.0-swarm is the release, 2.0.0 is the version
+          bash ci/attach_pkg.sh "$TAG" "$(ls build/chat/*.pkg | head -1)" "station-9b-swarm-$ver-full.pkg"
 
       - name: push the model to Hugging Face
         if: ${{ inputs.push_hf_swarm && !cancelled() }}
@@ -587,20 +583,10 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
-          set -e
           d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-packageswarm"
           mkdir -p "$d"
           for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "$d"
-          git diff --cached --quiet && exit 0
-          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (packageswarm)"
-          for i in 1 2 3 4 5; do
-            git fetch -q origin "$BRANCH" || true
-            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
-            git push -q origin "HEAD:$BRANCH" && break || sleep 10
-          done
+          bash ci/publish.sh "$d" "${{ github.workflow }} ${{ github.run_id }} (packageswarm)"
 
   package:
     name: package

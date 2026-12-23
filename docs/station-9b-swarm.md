@@ -57,4 +57,18 @@ repository. The 9B, the 3B and Swarm install side by side (three title ids, thre
 
 * tokens per second, and the 4-bit cache's effect on this model's answers: they are the shipped 9B's kernels and
   cache, so the numbers should be the shipped 9B's — which is the point of taking a model of the same architecture;
-* a package with the weights inside (`--full --swarm`, 4.6 GiB) has not been built yet.
+* tokens per second, again: the package the release carries was built in CI but nobody has installed it on a PS4.
+
+## The release
+
+`build.yml` grew a job for it (`which=swarm`), so the package builds like the other two:
+
+* `station-9b-swarm-2.0.0-slim.pkg` -- the app on its own (40 MiB): it downloads the weights from
+  `officialmobai/station-9b-swarm`;
+* `station-9b-swarm-2.0.0-full.pkg`, 4 687 265 792 B (4.37 GiB) -- the app with the weights inside. GitHub stops at
+  2 GiB an asset, so it goes up as `part00`, `part01`, `part02` (1900 MiB each) and you join them back with
+  `cat station-9b-swarm-2.0.0-full.pkg.part* > station-9b-swarm-2.0.0-full.pkg`; `ci/attach_pkg.sh` does the splitting
+  and writes the lines for the release notes.
+
+Its Hugging Face target is `officialmobai/station-9b-swarm` (`python pc/push_to_hf.py --model swarm`): `model.idx`,
+`tokenizer.bin` and `smolswarm-9b-q4s.bin`, with the card in `hf/station-9b-swarm.md`.

@@ -54,13 +54,16 @@ MODEL_SWARM = [
     ("models/smolswarm-9b-q4s.bin", "smolswarm-9b-q4s.bin"),
 ]
 REPO_SWARM = os.environ.get("HF_REPO_SWARM") or "officialmobai/station-9b-swarm"
-WHICH = {"9b": (CARD, MODEL, REPO), "3b": (CARD_3B, MODEL_3B, REPO_3B), "swarm": (CARD_SWARM, MODEL_SWARM, REPO_SWARM)}
 MODEL = [
     ("chat/assets_9b/model.idx", "model.idx"),
     ("chat/assets_9b/mtp.idx", "mtp.idx"),
     ("models/ornith-1.5-9b-q4s.bin", "ornith-1.5-9b-q4s.bin"),
     ("models/ornith-1.5-9b-mtp.bin", "ornith-1.5-9b-mtp.bin"),
 ]
+
+
+# --model picks one of the three; kept after the lists above so every name it uses exists
+WHICH = {"9b": (CARD, MODEL, REPO), "3b": (CARD_3B, MODEL_3B, REPO_3B), "swarm": (CARD_SWARM, MODEL_SWARM, REPO_SWARM)}
 
 
 def main():
