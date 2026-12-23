@@ -1928,6 +1928,14 @@ int main(void) {
         if (dl_run() && dl_model_dir()) eng_assets = dl_model_dir();
     }
     if (engine_init(&eng, eng_assets, loading, (void*)tr(S_LOADING_MODEL))) show_error(eng.error);
+    {   // the chat template's own tokens: an index may give them (PMDL), or they are the tokenizer's by name
+        int v;
+        if (!eng.im_start && (v = tok_find(&tok, "<|im_start|>")) >= 0)
+            eng.im_start = (uint32_t)v;
+        if (eng.im_end == eng.eos && (v = tok_find(&tok, "<|im_end|>")) >= 0)
+            eng.im_end = (uint32_t)v;
+        say("chat template: <|im_start|> %u, <|im_end|> %u", eng.im_start, eng.im_end);
+    }
     say("language model ready; GPU memory used %u of %u MiB", (unsigned)(eng.next >> 20),
         (unsigned)(eng.mem_size >> 20));
     if (t3_init(&eng, ASSETS) == 0) {   // text to speech, first half (Chatterbox T3)

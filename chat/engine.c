@@ -44,6 +44,9 @@
 #define STEPS_PER_SUBMIT 40
 #define PF_ROWS 32              // prompt tokens per batch (shaders/prefill.h; at most STEPS_PER_SUBMIT staging rows)
 #define ALIGN_2MB (2ull << 20)
+// Is logical layer i a full-attention pass? A dense model (PMDN) has nothing else, and 22 blocks x 2 loops = 44
+// passes is more than the uint32 mask holds, which is why this is not just a shift.
+#define FULL(e, i) ((e)->pmdn ? 1 : (((e)->full_mask >> (i)) & 1))
 #define ATT_BLOCK 64            // ATT_BLOCK in shaders/attn.h (MAX_SEQ comes from model.idx)
 #define ROW_CACHE 4096          // embedding rows kept in memory (power of two)
 #define SWAR_SPLIT_ROWS 12416   // split-K (partial sums) only for matrices up to this many rows
@@ -220,7 +223,7 @@ static int load_kernels(Engine* e, const char* dir) {
         e->k_delta = kernel(e, "delta_step");
         if (!e->k_sig || !e->k_conv || !e->k_delta) return -1;
     }
-    if (e->qwen35) {   // TurboQuant cache (shaders/attn_tq.h) when kernels.bin has it; /data/garlic_tq.txt = 0: off
+    if (e->qwen35 || e->pmdn) {   // TurboQuant cache (attn_tq.h) when kernels.bin has it; /data/garlic_tq.txt = 0: off
         for (int i = 0; i < e->nk; i++) {
             if (!strcmp(e->k[i].name, "qk_rope_cache_tq")) e->k_qk_tq = &e->k[i];
             if (!strcmp(e->k[i].name, "attn_part_tq")) e->k_attn_tq = &e->k[i];
@@ -240,13 +243,15 @@ static int load_kernels(Engine* e, const char* dir) {
     static const char* pf_names[7] = {"mm_q4i_rows", "mm_q3i_rows", "rmsnorm_rows", "silu_mul_rows",
                                       "mul_sigmoid_rows", "conv_silu_rows", "delta_rows"};
     const GpuKernel** pf_k[7] = {&e->k_mm4r, &e->k_mm3r, &e->k_rmsr, &e->k_silur, &e->k_sigr, &e->k_convr, &e->k_deltar};
-    e->pf = e->qwen35 && (e->cpu_embed || e->k_embed);
+    e->pf = (e->qwen35 || e->pmdn) && (e->cpu_embed || e->k_embed);
     for (int j = 0; j < 7; j++) {
         *pf_k[j] = NULL;
         for (int i = 0; i < e->nk; i++)
             if (!strcmp(e->k[i].name, pf_names[j])) *pf_k[j] = &e->k[i];
         if (!*pf_k[j]) e->pf = 0;
     }
+    if (e->pmdn)   // a dense pass: the matrix, norm and silu rows; its layers have no conv / delta rule
+        e->pf = e->k_mm4r && e->k_mm3r && e->k_rmsr && e->k_silur && (e->cpu_embed || e->k_embed);
     {   // /data/garlic_pf.txt = 0: the prompt token by token again, without rebuilding (the 16K context stays)
         size_t fs;
         char* sw = (char*)read_file("/data/garlic_pf.txt", &fs);
@@ -261,11 +266,12 @@ static int load_index(Engine* e, const char* dir) {
     size_t size;
     snprintf(path, sizeof(path), "%s/model.idx", dir);
     uint8_t* d = read_file(path, &size);
-    if (!d || (memcmp(d, "PMDL", 4) && memcmp(d, "PMQ5", 4))) {
+    if (!d || (memcmp(d, "PMDL", 4) && memcmp(d, "PMQ5", 4) && memcmp(d, "PMDN", 4))) {
         fail(e, "cannot read %s", path);
         return -1;
     }
     e->qwen35 = !memcmp(d, "PMQ5", 4);
+    e->pmdn = !memcmp(d, "PMDN", 4);
     uint32_t v[10];
     memcpy(v, d + 4, 40);
     e->n_layers = v[0], e->hidden = v[1], e->inter = v[2], e->n_heads = v[3], e->n_kv = v[4];
@@ -287,16 +293,37 @@ static int load_index(Engine* e, const char* dir) {
         e->cpu_embed = (x[7] >> 1) & 1;
         vocab_map = (x[7] >> 2) & 1;   // lm_head trimmed, an "ids" record (row -> token id) after it
         rec0 = 224;
+    } else if (e->pmdn) {   // "<8I": n_loops, rope_dim, skip_loop_final_norm, head rows padded, im_start, im_end,
+                            // bos, flags (bit 0: an lm_head of its own, 1: embedding rows in the file, 2: vocab map)
+        uint32_t x[8];
+        memcpy(x, d + 192, 32);
+        e->n_phys = e->n_layers;
+        e->n_loops = x[0] ? x[0] : 1;
+        e->rope_dim = x[1] ? x[1] : e->head_dim;
+        e->skip_loop_norm = x[2];
+        e->head_pad = x[3];
+        e->im_start = x[4];                   // (0: the app asks the tokenizer for <|im_start|>, see main.c)
+        e->im_end_x = x[5];
+        e->full_mask = 0xFFFFFFFFu;
+        e->has_head = x[7] & 1;
+        e->cpu_embed = (x[7] >> 1) & 1;
+        vocab_map = (x[7] >> 2) & 1;
+        e->n_layers = e->n_phys * e->n_loops;
+        rec0 = 224;
     } else {
         e->rope_dim = e->head_dim;
         e->full_mask = 0xFFFFFFFFu;
         e->im_start = 151644;
     }
-    e->im_end = e->eos;
+    e->im_end = e->im_end_x ? e->im_end_x : e->eos;
     e->layer_base = calloc(e->n_layers, sizeof(uint32_t));
     for (uint32_t i = 0, b = 2; i < e->n_layers; i++) {   // full attention 8 tensors per layer, DeltaNet 10
+        if (e->pmdn) {   // dense: attn_norm, mlp_norm, wqkv, wo, wgu, wdown; every pass reads them again
+            e->layer_base[i] = 2 + 6 * (i % e->n_phys);
+            continue;
+        }
         e->layer_base[i] = b;
-        b += (e->full_mask >> i & 1) ? 8 : 10;
+        b += (FULL(e, i)) ? 8 : 10;
     }
     e->t = calloc(e->n_tensors, sizeof(Tensor));
     for (uint32_t i = 0; i < e->n_tensors; i++) {
@@ -318,15 +345,25 @@ static int load_index(Engine* e, const char* dir) {
     return 0;
 }
 
-// TurboQuant 4-bit KV cache (shaders/attn_tq.h): the 16 Lloyd-Max levels for the coordinates of a rotated head of
-// 256, the 15 boundaries between them, 0, then the 8 words of random sign bits; as float bit patterns, from
-// pc/turboquant.py (python -c "import turboquant as t; print(t.c_table())")
+// TurboQuant 4-bit KV cache (shaders/attn_tq.h): the 16 Lloyd-Max levels for the coordinates of a rotated head,
+// the 15 boundaries between them, 0, then the words of random sign bits (8 for a head of 256, 4 for one of 128);
+// as float bit patterns, from pc/turboquant.py (python -c "import turboquant as t; t.use(128); print(t.c_table())")
+// -- the levels are a function of the head size, so a 128-dim cache needs its own.
 #define TQ_TABLE \
     0xc02d6e45u, 0xc0039f58u, 0xbfce1f1du, 0xbfa0262eu, 0xbf705f2du, 0xbf2790a4u, 0xbec60879u, 0xbe030d12u, \
     0x3e030d12u, 0x3ec60879u, 0x3f2790a4u, 0x3f705f2du, 0x3fa0262eu, 0x3fce1f1du, 0x40039f58u, 0x402d6e45u, \
     0xc01886ceu, 0xbfeaaee6u, 0xbfb722a6u, 0xbf8c2ae2u, 0xbf4bf7e8u, 0xbf054a70u, 0xbe83c781u, 0x00000000u, \
     0x3e83c781u, 0x3f054a70u, 0x3f4bf7e8u, 0x3f8c2ae2u, 0x3fb722a6u, 0x3feaaee6u, 0x401886ceu, 0x00000000u, \
     0x76452f77u, 0x1d5aee0du, 0xda3d646du, 0x05d4b13du, 0x9642207cu, 0x5d203182u, 0x0d2a2a6du, 0xb4a5b633u
+
+// The same for a head of 128 (dense_decoder.cl, Nanbeige4.3-3B): the levels of a coordinate of a random unit
+// vector in R^128, and 4 words of signs.
+#define TQ_TABLE128 \
+    0xc02c0b7bu, 0xc002e401u, 0xbfcd4105u, 0xbf9f9d48u, 0xbf6fb677u, 0xbf272c54u, 0xbec59dacu, 0xbe02c9bcu, \
+    0x3e02c9bcu, 0x3ec59dacu, 0x3f272c54u, 0x3f6fb677u, 0x3f9f9d48u, 0x3fcd4105u, 0x4002e401u, 0x402c0b7bu, \
+    0xc01777beu, 0xbfe98484u, 0xbfb66f26u, 0xbf8bbc42u, 0xbf4b7166u, 0xbf04fd95u, 0xbe838145u, 0x00000000u, \
+    0x3e838145u, 0x3f04fd95u, 0x3f4b7166u, 0x3f8bbc42u, 0x3fb66f26u, 0x3fe98484u, 0x401777beu, 0x00000000u, \
+    0x76452f77u, 0x1d5aee0du, 0xda3d646du, 0x05d4b13du
 
 // ---- the context: as long as the console's memory makes it ------------------------------------------------------
 // With TurboQuant the KV cache is blocks of 8192 positions (66 MiB of them for this model's eight full-attention
@@ -366,7 +403,7 @@ int engine_context_init(Engine* e) {
         }
     } else {
         uint64_t kb = (uint64_t)e->n_kv * 8192 * (e->head_dim / 2 + 4), n_full = 0;   // a block, one layer
-        for (uint32_t i = 0; i < e->n_layers; i++) n_full += e->full_mask >> i & 1;
+        for (uint32_t i = 0; i < e->n_layers; i++) n_full += FULL(e, i);
         uint64_t block = n_full * 2 * kb;                                  // all the layers' k and v, 8192 positions
         uint64_t rope_pb = 8192ull * e->rope_dim * 4;                      // a block's RoPE rows
         uint64_t part_pb = (uint64_t)e->n_heads * (8192 / ATT_BLOCK) * (e->head_dim + 2) * 4;
@@ -393,7 +430,7 @@ int engine_context_init(Engine* e) {
             return -1;
         }
         for (uint32_t i = 0, j = 0; i < e->n_layers; i++) {
-            if (!(e->full_mask >> i & 1)) continue;
+            if (!FULL(e, i)) continue;
             e->kc[i] = all + j * 2 * kb;          // block 0; block b is tq_stride further
             e->vc[i] = e->kc[i] + kb;
             j++;
@@ -449,11 +486,12 @@ int engine_init(Engine* e, const char* dir, ProgressFn progress, void* user) {
     memcpy(e->init_state, init, sizeof(e->init_state));
     if (gpu_selftest(e)) return -1;   // before reading gigabytes of weights: does this console's GPU do the right thing?
 
-    if (e->tq && e->head_dim != 256) e->tq = 0;   // the kernels' shape (shaders/attn_tq.h: TQ_D 256)
+    if (e->tq && e->head_dim != (e->pmdn ? 128u : 256u)) e->tq = 0;   // the kernels' TQ_D (shaders/attn_tq.h)
     // (the RoPE table, the attention scratch and the KV cache come in context_alloc, at the end: the context is
     // whatever the weights leave)
 
-    if (e->head_dim != (e->qwen35 ? 256u : 128u) || e->n_heads / e->n_kv > 4 || e->max_seq % ATT_BLOCK) {
+    if (e->head_dim != (e->qwen35 ? 256u : 128u) || e->n_heads / e->n_kv > (e->pmdn ? 8u : 4u) ||
+        e->max_seq % ATT_BLOCK) {
         fail(e, "model shape not supported by the kernels (max_seq %u, head_dim %u)", e->max_seq, e->head_dim);
         return -1;
     }
@@ -466,16 +504,20 @@ int engine_init(Engine* e, const char* dir, ProgressFn progress, void* user) {
     e->vc = calloc(e->n_layers, sizeof(uint64_t));
     e->ctx_limit = e->max_seq;
     e->lend_ctx = e->max_seq / 2;
-    if (e->qwen35 && e->tq) {
-        // TurboQuant (shaders/attn_tq.h): k and v in 4 bits, a block of 8192 positions of all eight full-attention
-        // layers in 66 MiB. How many blocks the context gets is decided in context_alloc, at the end of this
-        // function, because it depends on what the weights and the rest of the scratch leave; only the DeltaNet
-        // layers' state, which does not depend on the context, is taken here.
+    if ((e->qwen35 || e->pmdn) && e->tq) {
+        // TurboQuant (shaders/attn_tq.h): k and v in 4 bits, a block of 8192 positions of all the full-attention
+        // passes in 66 MiB for the 9B's eight. How many blocks the context gets is decided in context_alloc, at the
+        // end of this function, because it depends on what the weights and the rest of the scratch leave.
         e->tq_tab = gpu_alloc(e, 256);
-        static const uint32_t tab[40] = {TQ_TABLE};
-        if (e->tq_tab) memcpy((void*)(uintptr_t)e->tq_tab, tab, sizeof(tab));
+        if (e->pmdn) {   // a head of 128: 36 words
+            static const uint32_t tab[36] = {TQ_TABLE128};
+            if (e->tq_tab) memcpy((void*)(uintptr_t)e->tq_tab, tab, sizeof(tab));
+        } else {
+            static const uint32_t tab[40] = {TQ_TABLE};
+            if (e->tq_tab) memcpy((void*)(uintptr_t)e->tq_tab, tab, sizeof(tab));
+        }
         for (uint32_t i = 0; i < e->n_layers; i++) {
-            if (e->full_mask >> i & 1) continue;
+            if (FULL(e, i)) continue;
             e->kc[i] = gpu_alloc(e, e->conv_n * 12);
             e->vc[i] = gpu_alloc(e, e->state_bytes);
         }
@@ -486,13 +528,13 @@ int engine_init(Engine* e, const char* dir, ProgressFn progress, void* user) {
         // k and v in two halves of max_seq / 2 positions (ATTN_SPLIT): the first halves of all the layers in one
         // block, the second halves in the next, kv_split bytes further
         uint64_t khalf = e->layer_cache / 2, vhalf = (uint64_t)e->max_seq / 2 * e->n_kv * (e->head_dim + 4), n_full = 0;
-        for (uint32_t i = 0; i < e->n_layers; i++) n_full += e->full_mask >> i & 1;
+        for (uint32_t i = 0; i < e->n_layers; i++) n_full += FULL(e, i);
         e->kv_split = n_full * (khalf + vhalf);
         uint64_t lo = gpu_alloc(e, e->kv_split);
         e->kv_hi = gpu_alloc(e, e->kv_split);
         if (lo && e->kv_hi && e->kv_hi != lo + e->kv_split) e->kv_hi = 0;   // (gpu_alloc rounds to 256 bytes)
         for (uint32_t i = 0, j = 0; lo && e->kv_hi && i < e->n_layers; i++) {
-            if (e->full_mask >> i & 1) {
+            if (FULL(e, i)) {
                 e->kc[i] = lo + j * (khalf + vhalf);
                 e->vc[i] = e->kc[i] + khalf;
                 j++;
@@ -503,7 +545,7 @@ int engine_init(Engine* e, const char* dir, ProgressFn progress, void* user) {
         }
     } else {
         for (uint32_t i = 0; i < e->n_layers; i++) {
-            int full = e->full_mask >> i & 1;
+            int full = FULL(e, i);
             e->kc[i] = gpu_alloc(e, full ? e->layer_cache : e->conv_n * 12);
             e->vc[i] = gpu_alloc(e, full ? e->layer_cache : e->state_bytes);
         }
@@ -551,11 +593,14 @@ int engine_init(Engine* e, const char* dir, ProgressFn progress, void* user) {
     e->history = gpu_alloc(e, 4096 * 4);
     // the batched prompt: q4i / q3i matrices (rows in tiles of 64), and PF_ROWS rows of each buffer (5.8 MiB for the 9B)
     uint64_t pf_wa = 0, pf_wh = 0;
+    // the four matrices of a pass, by role: wqkv, wo, wgu, wdown -- dense at b + 2, the hybrid's full-attention
+    // layers at b + 4 (q_norm, k_norm first) and its DeltaNet layers at b + 2, 7, 8, 9 (w_in, wout, wgu, wdown)
+    static const uint32_t role_ho[2][4] = {{4, 5, 6, 7}, {2, 7, 8, 9}}, role_dn[4] = {2, 3, 4, 5};
     for (uint32_t i = 0; e->pf && i < e->n_layers; i++) {
-        uint32_t b = e->layer_base[i], full = e->full_mask >> i & 1;
-        uint32_t m[4] = {b + (full ? 4 : 2), b + (full ? 5 : 7), b + (full ? 6 : 8), b + (full ? 7 : 9)};
+        uint32_t b = e->layer_base[i], full = FULL(e, i);
+        const uint32_t* m = e->pmdn ? role_dn : role_ho[full];
         for (int j = 0; j < 4; j++) {
-            const Tensor* t = &e->t[m[j]];
+            const Tensor* t = &e->t[b + m[j]];
             int sw = t->fmt == 6 || t->fmt == 8;
             if ((t->fmt != 3 && t->fmt != 5 && !sw) || t->rows % (sw ? 128 : 64) || t->cols % 32)
                 e->pf = 0;
@@ -673,7 +718,7 @@ int engine_kv_reclaim(Engine* e) {
 
 void engine_reset(Engine* e) {
     for (uint32_t i = 0; i < e->n_layers; i++)
-        if (!(e->full_mask >> i & 1)) {
+        if (!FULL(e, i)) {
             memset((void*)(uintptr_t)e->kc[i], 0, e->conv_n * 12);
             memset((void*)(uintptr_t)e->vc[i], 0, e->state_bytes);
         }
@@ -867,8 +912,11 @@ static void step(Engine* e, uint32_t pos, uint32_t forced, uint32_t slot, int sa
         // full attention: attn_norm, mlp_norm, q_norm, k_norm, wqkv, wo, wgu, wdown
         // Gated DeltaNet:  attn_norm, mlp_norm, w_in, conv, A, dt_bias, gnorm, wout, wgu, wdown
         uint32_t b = e->layer_base[i];
-        int full = e->full_mask >> i & 1;
-        uint32_t mlp = b + (full ? 6 : 8);
+        int full = FULL(e, i);
+        // a dense pass: attn_norm, mlp_norm, wqkv, wo, wgu, wdown (mix = wqkv); the hybrid: two more records
+        // (q_norm, k_norm) before them, the DeltaNet layers eight instead of the four.
+        uint32_t mix = b + (e->pmdn ? 2 : (full ? 4 : 2));
+        uint32_t mlp = b + (e->pmdn ? 4 : (full ? 6 : 8));
         uint64_t kc = e->kc[i], vc = e->vc[i];
         dispatch(e, e->k_rmsnorm, args(e, "pppuf", e->x, W(e, b), e->xn, e->hidden, (double)e->eps), 1, 256);
         if (!full) {
@@ -884,7 +932,7 @@ static void step(Engine* e, uint32_t pos, uint32_t forced, uint32_t slot, int sa
             (void)vd;
             goto mlp_block;
         }
-        matvec(e, b + 4, e->xn, e->qkv);
+        matvec(e, mix, e->xn, e->qkv);   // q | k | v (| gate)
         // attention in blocks of 64 positions (one group per block and kv head), then merge the blocks
         uint32_t blocks = pos / ATT_BLOCK + 1, pstride = e->max_seq / ATT_BLOCK;
         double sc = 1.0 / sqrt((double)e->head_dim);
@@ -924,7 +972,7 @@ static void step(Engine* e, uint32_t pos, uint32_t forced, uint32_t slot, int sa
             uint64_t gate = e->qkv + (uint64_t)(e->n_heads + 2 * e->n_kv) * e->head_dim * 4;
             dispatch(e, e->k_sig, args(e, "ppu", e->attn, gate, n), (n + 255) / 256, 256);
         }
-        matvec(e, b + 5, e->attn, e->o);
+        matvec(e, mix + 1, e->attn, e->o);
     mlp_block:
         dispatch(e, e->k_add, args(e, "ppu", e->x, e->o, e->hidden), e->hidden / 256, 256);
         dispatch(e, e->k_rmsnorm, args(e, "pppuf", e->x, W(e, b + 1), e->xn, e->hidden, (double)e->eps), 1, 256);
@@ -932,6 +980,10 @@ static void step(Engine* e, uint32_t pos, uint32_t forced, uint32_t slot, int sa
         dispatch(e, e->k_silu, args(e, "ppu", e->gu, e->hmlp, e->inter), (e->inter + 255) / 256, 256);
         matvec(e, mlp + 1, e->hmlp, e->down);
         dispatch(e, e->k_add, args(e, "ppu", e->x, e->down, e->hidden), e->hidden / 256, 256);
+        // A looped model (Nanbeige4.3-3B: 22 blocks twice): the residual stream takes the output norm between the
+        // passes, and the next pass reads the same weights with its own cache (llama.cpp's nanbeige.cpp).
+        if (e->pmdn && !e->skip_loop_norm && (i + 1) % e->n_phys == 0 && i + 1 < e->n_layers)
+            dispatch(e, e->k_rmsnorm, args(e, "pppuf", e->x, W(e, 1), e->x, e->hidden, (double)e->eps), 1, 256);
     }
     if (sample) {
         dispatch(e, e->k_rmsnorm, args(e, "pppuf", e->x, W(e, 1), e->xn, e->hidden, (double)e->eps), 1, 256);
@@ -989,8 +1041,11 @@ static void prefill(Engine* e, uint64_t stage, const uint32_t* tokens, uint32_t 
     }
     for (uint32_t i = 0; i < e->n_layers; i++) {
         uint32_t b = e->layer_base[i];
-        int full = e->full_mask >> i & 1;
-        uint32_t mlp = b + (full ? 6 : 8);
+        int full = FULL(e, i);
+        // a dense pass reads owners at b + 2 (wqkv) and b + 4 (wgu); the hybrid's full-attention layers have two
+        // norm records first, its DeltaNet layers the eight (w_in .. wout)
+        uint32_t mix = e->pmdn ? b + 2 : (full ? b + 4 : b + 2);
+        uint32_t mlp = e->pmdn ? b + 4 : (full ? b + 6 : b + 8);
         uint64_t kc = e->kc[i], vc = e->vc[i];
         dispatch(e, e->k_rmsr, args(e, "pppuf", e->pf_x, W(e, b), e->pf_xn, H, (double)e->eps), n, 256);
         if (!full) {   // Gated DeltaNet: input projection, conv + delta rule over the tokens in order, out projection
@@ -1004,9 +1059,9 @@ static void prefill(Engine* e, uint64_t stage, const uint32_t* tokens, uint32_t 
                      e->n_vh, 256);
             mmr(e, b + 7, e->pf_h, e->pf_x, n, 1);
         } else {       // full attention: q | k | v | gate for all, then norms + RoPE + cache and attention per token
-            uint32_t ld = e->t[b + 4].rows, nq = e->n_heads * e->head_dim, G = e->n_heads + 2 * e->n_kv;
+            uint32_t ld = e->t[mix].rows, nq = e->n_heads * e->head_dim, G = e->n_heads + 2 * e->n_kv;
             double sc = 1.0 / sqrt((double)e->head_dim);
-            mmr(e, b + 4, e->pf_xn, e->pf_a, n, 0);
+            mmr(e, mix, e->pf_xn, e->pf_a, n, 0);
             for (uint32_t r = 0; r < n; r++) {
                 uint64_t q = e->pf_a + (uint64_t)r * ld * 4;
                 if (e->tq)
@@ -1041,14 +1096,19 @@ static void prefill(Engine* e, uint64_t stage, const uint32_t* tokens, uint32_t 
                                  e->head_dim);
                 }
             }
-            uint64_t gate = e->pf_a + (uint64_t)(e->n_heads + 2 * e->n_kv) * e->head_dim * 4;
-            dispatch(e, e->k_sigr, args(e, "ppuuu", e->pf_h, gate, nq, ld, n), (n * nq + 255) / 256, 256);
-            mmr(e, b + 5, e->pf_h, e->pf_x, n, 1);
+            if (!e->pmdn) {   // output gate (Qwen3.5): attn *= sigmoid(gate), the gate rows follow q, k, v
+                uint64_t gate = e->pf_a + (uint64_t)(e->n_heads + 2 * e->n_kv) * e->head_dim * 4;
+                dispatch(e, e->k_sigr, args(e, "ppuuu", e->pf_h, gate, nq, ld, n), (n * nq + 255) / 256, 256);
+            }
+            mmr(e, mix + 1, e->pf_h, e->pf_x, n, 1);
         }
         dispatch(e, e->k_rmsr, args(e, "pppuf", e->pf_x, W(e, b + 1), e->pf_xn, H, (double)e->eps), n, 256);
         mmr(e, mlp, e->pf_xn, e->pf_a, n, 0);
         dispatch(e, e->k_silur, args(e, "ppuu", e->pf_a, e->pf_h, e->inter, n), (n * e->inter + 255) / 256, 256);
         mmr(e, mlp + 1, e->pf_h, e->pf_x, n, 1);
+        // a looped model: the output norm on every row between the passes (as step())
+        if (e->pmdn && !e->skip_loop_norm && (i + 1) % e->n_phys == 0 && i + 1 < e->n_layers)
+            dispatch(e, e->k_rmsr, args(e, "pppuf", e->pf_x, W(e, 1), e->pf_x, H, (double)e->eps), n, 256);
     }
     if (sample) {   // as step(): the last token's final norm, the logits and the pick
         uint64_t xl = e->pf_x + (uint64_t)(n - 1) * H * 4;
@@ -1205,7 +1265,7 @@ static int gpu_selftest(Engine* e) {
 uint64_t engine_state_size(const Engine* e) {
     uint64_t n = 0;
     for (uint32_t i = 0; i < e->n_layers; i++)
-        if (!(e->full_mask >> i & 1)) n += ((e->conv_n * 12 + 255) & ~255ull) + ((e->state_bytes + 255) & ~255ull);
+        if (!FULL(e, i)) n += ((e->conv_n * 12 + 255) & ~255ull) + ((e->state_bytes + 255) & ~255ull);
 #ifdef GARLIC_SPEC
     if (spec_carry()) n += (uint64_t)e->hidden * 4;   // the MTP head's carry (h before the next token)
 #endif
@@ -1217,7 +1277,7 @@ int engine_state_copy(Engine* e, uint64_t buf, int save) {
     begin(e);
     uint64_t p = buf;
     for (uint32_t i = 0; i < e->n_layers; i++) {
-        if (e->full_mask >> i & 1) continue;
+        if (FULL(e, i)) continue;
         const uint64_t part[2][2] = {{e->kc[i], e->conv_n * 12}, {e->vc[i], e->state_bytes}};
         for (int j = 0; j < 2; j++) {
             uint32_t n = (uint32_t)(part[j][1] / 4);
@@ -1310,7 +1370,7 @@ static void mm_tune(Engine* e) {
     e->pf_nmm = 0;
     if (!e->pf) return;
     for (uint32_t i = 0; i < e->n_layers && e->pf_nmm < 8; i++) {
-        uint32_t b = e->layer_base[i], full = e->full_mask >> i & 1;
+        uint32_t b = e->layer_base[i], full = FULL(e, i);
         uint32_t m[4] = {b + (full ? 4 : 2), b + (full ? 5 : 7), b + (full ? 6 : 8), b + (full ? 7 : 9)};
         for (int j = 0; j < 4 && e->pf_nmm < 8; j++) {
             const Tensor* t = &e->t[m[j]];

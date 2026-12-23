@@ -1,0 +1,1157 @@
+probing: HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B
+
+== HuggingFaceSwarms/SmolSwarm-9B ==
+(no GGUF: config.json + the tensor index)
+-- config.json --
+  architectures = ['Qwen3_5ForConditionalGeneration']
+  dtype = bfloat16
+  eos_token_id = 248046
+  image_token_id = 248056
+  model_type = qwen3_5
+  pad_token_id = 248044
+  text_config:
+    attention_bias = false
+    attention_dropout = 0
+    attn_output_gate = true
+    bos_token_id = None
+    dtype = bfloat16
+    eos_token_id = 248046
+    full_attention_interval = 4
+    head_dim = 256
+    hidden_act = silu
+    hidden_size = 4096
+    initializer_range = 0.02
+    intermediate_size = 12288
+    layer_types = [32 values]
+    linear_conv_kernel_dim = 4
+    linear_key_head_dim = 128
+    linear_num_key_heads = 16
+    linear_num_value_heads = 32
+    linear_value_head_dim = 128
+    mamba_ssm_dtype = float32
+    max_position_embeddings = 262144
+    mlp_only_layers = []
+    model_type = qwen3_5_text
+    mtp_num_hidden_layers = 1
+    mtp_use_dedicated_embeddings = false
+    num_attention_heads = 16
+    num_hidden_layers = 32
+    num_key_value_heads = 4
+    pad_token_id = 248044
+    partial_rotary_factor = 0.25
+    rms_norm_eps = 1e-06
+    rope_parameters = {'mrope_interleaved': True, 'mrope_section': [11, 11, 10], 'partial_rotary_factor': 0.25, 'rope_theta': 10000000, 'rope_type': 'default'}
+    tie_word_embeddings = false
+    use_cache = true
+    vocab_size = 248320
+  tie_word_embeddings = false
+  transformers_version = 5.13.0.dev0
+  use_cache = false
+  video_token_id = 248057
+  vision_end_token_id = 248054
+  vision_start_token_id = 248053
+-- files -- 18: .gitattributes, README.md, chat_template.jinja, config.json, figures/accuracy-vs-tokens.png, figures/aops-400.png, figures/pi-swarm-demo.mp4, figures/smallmath-600.png, figures/smolswarm-banner.png, generation_config.json, merges.txt, model.safetensors, and 6 more
+-- weights: 1 file(s), 17.5 GiB, dtypes BF16 --
+-- tensors (760) by role --
+  lm_head.weight                       1x  BF16
+  model.language_model.embed_tokens.weight   1x  BF16
+  model.language_model.layers.0.input_layernorm.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.A_log   1x  BF16
+  model.language_model.layers.0.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.0.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.0.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.0.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.0.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.0.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.0.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.1.input_layernorm.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.A_log   1x  BF16
+  model.language_model.layers.1.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.1.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.1.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.1.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.1.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.1.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.1.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.10.input_layernorm.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.A_log   1x  BF16
+  model.language_model.layers.10.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.10.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.10.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.10.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.10.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.10.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.10.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.11.input_layernorm.weight   1x  BF16
+  model.language_model.layers.11.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.11.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.11.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.11.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.11.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.11.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.11.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.11.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.11.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.11.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.12.input_layernorm.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.A_log   1x  BF16
+  model.language_model.layers.12.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.12.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.12.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.12.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.12.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.12.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.12.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.13.input_layernorm.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.A_log   1x  BF16
+  model.language_model.layers.13.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.13.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.13.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.13.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.13.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.13.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.13.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.14.input_layernorm.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.A_log   1x  BF16
+  model.language_model.layers.14.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.14.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.14.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.14.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.14.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.14.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.14.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.15.input_layernorm.weight   1x  BF16
+  model.language_model.layers.15.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.15.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.15.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.15.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.15.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.15.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.15.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.15.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.15.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.15.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.16.input_layernorm.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.A_log   1x  BF16
+  model.language_model.layers.16.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.16.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.16.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.16.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.16.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.16.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.16.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.17.input_layernorm.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.A_log   1x  BF16
+  model.language_model.layers.17.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.17.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.17.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.17.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.17.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.17.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.17.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.18.input_layernorm.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.A_log   1x  BF16
+  model.language_model.layers.18.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.18.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.18.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.18.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.18.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.18.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.18.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.19.input_layernorm.weight   1x  BF16
+  model.language_model.layers.19.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.19.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.19.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.19.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.19.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.19.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.19.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.19.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.19.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.19.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.2.input_layernorm.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.A_log   1x  BF16
+  model.language_model.layers.2.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.2.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.2.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.2.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.2.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.2.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.2.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.20.input_layernorm.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.A_log   1x  BF16
+  model.language_model.layers.20.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.20.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.20.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.20.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.20.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.20.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.20.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.21.input_layernorm.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.A_log   1x  BF16
+  model.language_model.layers.21.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.21.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.21.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.21.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.21.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.21.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.21.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.22.input_layernorm.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.A_log   1x  BF16
+  model.language_model.layers.22.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.22.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.22.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.22.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.22.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.22.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.22.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.23.input_layernorm.weight   1x  BF16
+  model.language_model.layers.23.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.23.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.23.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.23.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.23.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.23.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.23.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.23.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.23.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.23.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.24.input_layernorm.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.A_log   1x  BF16
+  model.language_model.layers.24.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.24.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.24.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.24.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.24.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.24.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.24.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.25.input_layernorm.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.A_log   1x  BF16
+  model.language_model.layers.25.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.25.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.25.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.25.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.25.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.25.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.25.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.26.input_layernorm.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.A_log   1x  BF16
+  model.language_model.layers.26.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.26.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.26.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.26.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.26.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.26.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.26.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.27.input_layernorm.weight   1x  BF16
+  model.language_model.layers.27.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.27.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.27.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.27.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.27.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.27.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.27.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.27.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.27.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.27.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.28.input_layernorm.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.A_log   1x  BF16
+  model.language_model.layers.28.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.28.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.28.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.28.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.28.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.28.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.28.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.29.input_layernorm.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.A_log   1x  BF16
+  model.language_model.layers.29.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.29.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.29.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.29.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.29.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.29.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.29.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.3.input_layernorm.weight   1x  BF16
+  model.language_model.layers.3.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.3.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.3.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.3.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.3.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.3.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.3.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.3.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.3.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.3.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.30.input_layernorm.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.A_log   1x  BF16
+  model.language_model.layers.30.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.30.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.30.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.30.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.30.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.30.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.30.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.31.input_layernorm.weight   1x  BF16
+  model.language_model.layers.31.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.31.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.31.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.31.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.31.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.31.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.31.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.31.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.31.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.31.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.4.input_layernorm.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.A_log   1x  BF16
+  model.language_model.layers.4.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.4.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.4.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.4.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.4.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.4.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.4.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.5.input_layernorm.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.A_log   1x  BF16
+  model.language_model.layers.5.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.5.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.5.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.5.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.5.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.5.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.5.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.6.input_layernorm.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.A_log   1x  BF16
+  model.language_model.layers.6.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.6.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.6.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.6.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.6.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.6.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.6.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.7.input_layernorm.weight   1x  BF16
+  model.language_model.layers.7.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.7.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.7.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.7.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.7.self_attn.k_norm.weight   1x  BF16
+  model.language_model.layers.7.self_attn.k_proj.weight   1x  BF16
+  model.language_model.layers.7.self_attn.o_proj.weight   1x  BF16
+  model.language_model.layers.7.self_attn.q_norm.weight   1x  BF16
+  model.language_model.layers.7.self_attn.q_proj.weight   1x  BF16
+  model.language_model.layers.7.self_attn.v_proj.weight   1x  BF16
+  model.language_model.layers.8.input_layernorm.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.A_log   1x  BF16
+  model.language_model.layers.8.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.8.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.8.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.8.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.8.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.8.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.8.post_attention_layernorm.weight   1x  BF16
+  model.language_model.layers.9.input_layernorm.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.A_log   1x  BF16
+  model.language_model.layers.9.linear_attn.conv1d.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.dt_bias   1x  BF16
+  model.language_model.layers.9.linear_attn.in_proj_a.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.in_proj_b.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.in_proj_qkv.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.in_proj_z.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.norm.weight   1x  BF16
+  model.language_model.layers.9.linear_attn.out_proj.weight   1x  BF16
+  model.language_model.layers.9.mlp.down_proj.weight   1x  BF16
+  model.language_model.layers.9.mlp.gate_proj.weight   1x  BF16
+  model.language_model.layers.9.mlp.up_proj.weight   1x  BF16
+  model.language_model.layers.9.post_attention_layernorm.weight   1x  BF16
+  model.language_model.norm.weight     1x  BF16
+  model.visual.blocks.0.attn.proj.bias   1x  BF16
+  model.visual.blocks.0.attn.proj.weight   1x  BF16
+  model.visual.blocks.0.attn.qkv.bias   1x  BF16
+  model.visual.blocks.0.attn.qkv.weight   1x  BF16
+  model.visual.blocks.0.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.0.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.0.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.0.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.0.norm1.bias     1x  BF16
+  model.visual.blocks.0.norm1.weight   1x  BF16
+  model.visual.blocks.0.norm2.bias     1x  BF16
+  model.visual.blocks.0.norm2.weight   1x  BF16
+  model.visual.blocks.1.attn.proj.bias   1x  BF16
+  model.visual.blocks.1.attn.proj.weight   1x  BF16
+  model.visual.blocks.1.attn.qkv.bias   1x  BF16
+  model.visual.blocks.1.attn.qkv.weight   1x  BF16
+  model.visual.blocks.1.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.1.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.1.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.1.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.1.norm1.bias     1x  BF16
+  model.visual.blocks.1.norm1.weight   1x  BF16
+  model.visual.blocks.1.norm2.bias     1x  BF16
+  model.visual.blocks.1.norm2.weight   1x  BF16
+  model.visual.blocks.10.attn.proj.bias   1x  BF16
+  model.visual.blocks.10.attn.proj.weight   1x  BF16
+  model.visual.blocks.10.attn.qkv.bias   1x  BF16
+  model.visual.blocks.10.attn.qkv.weight   1x  BF16
+  model.visual.blocks.10.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.10.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.10.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.10.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.10.norm1.bias    1x  BF16
+  model.visual.blocks.10.norm1.weight   1x  BF16
+  model.visual.blocks.10.norm2.bias    1x  BF16
+  model.visual.blocks.10.norm2.weight   1x  BF16
+  model.visual.blocks.11.attn.proj.bias   1x  BF16
+  model.visual.blocks.11.attn.proj.weight   1x  BF16
+  model.visual.blocks.11.attn.qkv.bias   1x  BF16
+  model.visual.blocks.11.attn.qkv.weight   1x  BF16
+  model.visual.blocks.11.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.11.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.11.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.11.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.11.norm1.bias    1x  BF16
+  model.visual.blocks.11.norm1.weight   1x  BF16
+  model.visual.blocks.11.norm2.bias    1x  BF16
+  model.visual.blocks.11.norm2.weight   1x  BF16
+  model.visual.blocks.12.attn.proj.bias   1x  BF16
+  model.visual.blocks.12.attn.proj.weight   1x  BF16
+  model.visual.blocks.12.attn.qkv.bias   1x  BF16
+  model.visual.blocks.12.attn.qkv.weight   1x  BF16
+  model.visual.blocks.12.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.12.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.12.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.12.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.12.norm1.bias    1x  BF16
+  model.visual.blocks.12.norm1.weight   1x  BF16
+  model.visual.blocks.12.norm2.bias    1x  BF16
+  model.visual.blocks.12.norm2.weight   1x  BF16
+  model.visual.blocks.13.attn.proj.bias   1x  BF16
+  model.visual.blocks.13.attn.proj.weight   1x  BF16
+  model.visual.blocks.13.attn.qkv.bias   1x  BF16
+  model.visual.blocks.13.attn.qkv.weight   1x  BF16
+  model.visual.blocks.13.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.13.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.13.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.13.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.13.norm1.bias    1x  BF16
+  model.visual.blocks.13.norm1.weight   1x  BF16
+  model.visual.blocks.13.norm2.bias    1x  BF16
+  model.visual.blocks.13.norm2.weight   1x  BF16
+  model.visual.blocks.14.attn.proj.bias   1x  BF16
+  model.visual.blocks.14.attn.proj.weight   1x  BF16
+  model.visual.blocks.14.attn.qkv.bias   1x  BF16
+  model.visual.blocks.14.attn.qkv.weight   1x  BF16
+  model.visual.blocks.14.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.14.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.14.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.14.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.14.norm1.bias    1x  BF16
+  model.visual.blocks.14.norm1.weight   1x  BF16
+  model.visual.blocks.14.norm2.bias    1x  BF16
+  model.visual.blocks.14.norm2.weight   1x  BF16
+  model.visual.blocks.15.attn.proj.bias   1x  BF16
+  model.visual.blocks.15.attn.proj.weight   1x  BF16
+  model.visual.blocks.15.attn.qkv.bias   1x  BF16
+  model.visual.blocks.15.attn.qkv.weight   1x  BF16
+  model.visual.blocks.15.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.15.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.15.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.15.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.15.norm1.bias    1x  BF16
+  model.visual.blocks.15.norm1.weight   1x  BF16
+  model.visual.blocks.15.norm2.bias    1x  BF16
+  model.visual.blocks.15.norm2.weight   1x  BF16
+  model.visual.blocks.16.attn.proj.bias   1x  BF16
+  model.visual.blocks.16.attn.proj.weight   1x  BF16
+  model.visual.blocks.16.attn.qkv.bias   1x  BF16
+  model.visual.blocks.16.attn.qkv.weight   1x  BF16
+  model.visual.blocks.16.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.16.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.16.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.16.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.16.norm1.bias    1x  BF16
+  model.visual.blocks.16.norm1.weight   1x  BF16
+  model.visual.blocks.16.norm2.bias    1x  BF16
+  model.visual.blocks.16.norm2.weight   1x  BF16
+  model.visual.blocks.17.attn.proj.bias   1x  BF16
+  model.visual.blocks.17.attn.proj.weight   1x  BF16
+  model.visual.blocks.17.attn.qkv.bias   1x  BF16
+  model.visual.blocks.17.attn.qkv.weight   1x  BF16
+  model.visual.blocks.17.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.17.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.17.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.17.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.17.norm1.bias    1x  BF16
+  model.visual.blocks.17.norm1.weight   1x  BF16
+  model.visual.blocks.17.norm2.bias    1x  BF16
+  model.visual.blocks.17.norm2.weight   1x  BF16
+  model.visual.blocks.18.attn.proj.bias   1x  BF16
+  model.visual.blocks.18.attn.proj.weight   1x  BF16
+  model.visual.blocks.18.attn.qkv.bias   1x  BF16
+  model.visual.blocks.18.attn.qkv.weight   1x  BF16
+  model.visual.blocks.18.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.18.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.18.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.18.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.18.norm1.bias    1x  BF16
+  model.visual.blocks.18.norm1.weight   1x  BF16
+  model.visual.blocks.18.norm2.bias    1x  BF16
+  model.visual.blocks.18.norm2.weight   1x  BF16
+  model.visual.blocks.19.attn.proj.bias   1x  BF16
+  model.visual.blocks.19.attn.proj.weight   1x  BF16
+  model.visual.blocks.19.attn.qkv.bias   1x  BF16
+  model.visual.blocks.19.attn.qkv.weight   1x  BF16
+  model.visual.blocks.19.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.19.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.19.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.19.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.19.norm1.bias    1x  BF16
+  model.visual.blocks.19.norm1.weight   1x  BF16
+  model.visual.blocks.19.norm2.bias    1x  BF16
+  model.visual.blocks.19.norm2.weight   1x  BF16
+  model.visual.blocks.2.attn.proj.bias   1x  BF16
+  model.visual.blocks.2.attn.proj.weight   1x  BF16
+  model.visual.blocks.2.attn.qkv.bias   1x  BF16
+  model.visual.blocks.2.attn.qkv.weight   1x  BF16
+  model.visual.blocks.2.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.2.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.2.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.2.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.2.norm1.bias     1x  BF16
+  model.visual.blocks.2.norm1.weight   1x  BF16
+  model.visual.blocks.2.norm2.bias     1x  BF16
+  model.visual.blocks.2.norm2.weight   1x  BF16
+  model.visual.blocks.20.attn.proj.bias   1x  BF16
+  model.visual.blocks.20.attn.proj.weight   1x  BF16
+  model.visual.blocks.20.attn.qkv.bias   1x  BF16
+  model.visual.blocks.20.attn.qkv.weight   1x  BF16
+  model.visual.blocks.20.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.20.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.20.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.20.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.20.norm1.bias    1x  BF16
+  model.visual.blocks.20.norm1.weight   1x  BF16
+  model.visual.blocks.20.norm2.bias    1x  BF16
+  model.visual.blocks.20.norm2.weight   1x  BF16
+  model.visual.blocks.21.attn.proj.bias   1x  BF16
+  model.visual.blocks.21.attn.proj.weight   1x  BF16
+  model.visual.blocks.21.attn.qkv.bias   1x  BF16
+  model.visual.blocks.21.attn.qkv.weight   1x  BF16
+  model.visual.blocks.21.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.21.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.21.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.21.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.21.norm1.bias    1x  BF16
+  model.visual.blocks.21.norm1.weight   1x  BF16
+  model.visual.blocks.21.norm2.bias    1x  BF16
+  model.visual.blocks.21.norm2.weight   1x  BF16
+  model.visual.blocks.22.attn.proj.bias   1x  BF16
+  model.visual.blocks.22.attn.proj.weight   1x  BF16
+  model.visual.blocks.22.attn.qkv.bias   1x  BF16
+  model.visual.blocks.22.attn.qkv.weight   1x  BF16
+  model.visual.blocks.22.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.22.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.22.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.22.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.22.norm1.bias    1x  BF16
+  model.visual.blocks.22.norm1.weight   1x  BF16
+  model.visual.blocks.22.norm2.bias    1x  BF16
+  model.visual.blocks.22.norm2.weight   1x  BF16
+  model.visual.blocks.23.attn.proj.bias   1x  BF16
+  model.visual.blocks.23.attn.proj.weight   1x  BF16
+  model.visual.blocks.23.attn.qkv.bias   1x  BF16
+  model.visual.blocks.23.attn.qkv.weight   1x  BF16
+  model.visual.blocks.23.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.23.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.23.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.23.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.23.norm1.bias    1x  BF16
+  model.visual.blocks.23.norm1.weight   1x  BF16
+  model.visual.blocks.23.norm2.bias    1x  BF16
+  model.visual.blocks.23.norm2.weight   1x  BF16
+  model.visual.blocks.24.attn.proj.bias   1x  BF16
+  model.visual.blocks.24.attn.proj.weight   1x  BF16
+  model.visual.blocks.24.attn.qkv.bias   1x  BF16
+  model.visual.blocks.24.attn.qkv.weight   1x  BF16
+  model.visual.blocks.24.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.24.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.24.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.24.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.24.norm1.bias    1x  BF16
+  model.visual.blocks.24.norm1.weight   1x  BF16
+  model.visual.blocks.24.norm2.bias    1x  BF16
+  model.visual.blocks.24.norm2.weight   1x  BF16
+  model.visual.blocks.25.attn.proj.bias   1x  BF16
+  model.visual.blocks.25.attn.proj.weight   1x  BF16
+  model.visual.blocks.25.attn.qkv.bias   1x  BF16
+  model.visual.blocks.25.attn.qkv.weight   1x  BF16
+  model.visual.blocks.25.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.25.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.25.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.25.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.25.norm1.bias    1x  BF16
+  model.visual.blocks.25.norm1.weight   1x  BF16
+  model.visual.blocks.25.norm2.bias    1x  BF16
+  model.visual.blocks.25.norm2.weight   1x  BF16
+  model.visual.blocks.26.attn.proj.bias   1x  BF16
+  model.visual.blocks.26.attn.proj.weight   1x  BF16
+  model.visual.blocks.26.attn.qkv.bias   1x  BF16
+  model.visual.blocks.26.attn.qkv.weight   1x  BF16
+  model.visual.blocks.26.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.26.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.26.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.26.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.26.norm1.bias    1x  BF16
+  model.visual.blocks.26.norm1.weight   1x  BF16
+  model.visual.blocks.26.norm2.bias    1x  BF16
+  model.visual.blocks.26.norm2.weight   1x  BF16
+  model.visual.blocks.3.attn.proj.bias   1x  BF16
+  model.visual.blocks.3.attn.proj.weight   1x  BF16
+  model.visual.blocks.3.attn.qkv.bias   1x  BF16
+  model.visual.blocks.3.attn.qkv.weight   1x  BF16
+  model.visual.blocks.3.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.3.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.3.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.3.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.3.norm1.bias     1x  BF16
+  model.visual.blocks.3.norm1.weight   1x  BF16
+  model.visual.blocks.3.norm2.bias     1x  BF16
+  model.visual.blocks.3.norm2.weight   1x  BF16
+  model.visual.blocks.4.attn.proj.bias   1x  BF16
+  model.visual.blocks.4.attn.proj.weight   1x  BF16
+  model.visual.blocks.4.attn.qkv.bias   1x  BF16
+  model.visual.blocks.4.attn.qkv.weight   1x  BF16
+  model.visual.blocks.4.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.4.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.4.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.4.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.4.norm1.bias     1x  BF16
+  model.visual.blocks.4.norm1.weight   1x  BF16
+  model.visual.blocks.4.norm2.bias     1x  BF16
+  model.visual.blocks.4.norm2.weight   1x  BF16
+  model.visual.blocks.5.attn.proj.bias   1x  BF16
+  model.visual.blocks.5.attn.proj.weight   1x  BF16
+  model.visual.blocks.5.attn.qkv.bias   1x  BF16
+  model.visual.blocks.5.attn.qkv.weight   1x  BF16
+  model.visual.blocks.5.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.5.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.5.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.5.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.5.norm1.bias     1x  BF16
+  model.visual.blocks.5.norm1.weight   1x  BF16
+  model.visual.blocks.5.norm2.bias     1x  BF16
+  model.visual.blocks.5.norm2.weight   1x  BF16
+  model.visual.blocks.6.attn.proj.bias   1x  BF16
+  model.visual.blocks.6.attn.proj.weight   1x  BF16
+  model.visual.blocks.6.attn.qkv.bias   1x  BF16
+  model.visual.blocks.6.attn.qkv.weight   1x  BF16
+  model.visual.blocks.6.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.6.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.6.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.6.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.6.norm1.bias     1x  BF16
+  model.visual.blocks.6.norm1.weight   1x  BF16
+  model.visual.blocks.6.norm2.bias     1x  BF16
+  model.visual.blocks.6.norm2.weight   1x  BF16
+  model.visual.blocks.7.attn.proj.bias   1x  BF16
+  model.visual.blocks.7.attn.proj.weight   1x  BF16
+  model.visual.blocks.7.attn.qkv.bias   1x  BF16
+  model.visual.blocks.7.attn.qkv.weight   1x  BF16
+  model.visual.blocks.7.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.7.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.7.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.7.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.7.norm1.bias     1x  BF16
+  model.visual.blocks.7.norm1.weight   1x  BF16
+  model.visual.blocks.7.norm2.bias     1x  BF16
+  model.visual.blocks.7.norm2.weight   1x  BF16
+  model.visual.blocks.8.attn.proj.bias   1x  BF16
+  model.visual.blocks.8.attn.proj.weight   1x  BF16
+  model.visual.blocks.8.attn.qkv.bias   1x  BF16
+  model.visual.blocks.8.attn.qkv.weight   1x  BF16
+  model.visual.blocks.8.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.8.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.8.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.8.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.8.norm1.bias     1x  BF16
+  model.visual.blocks.8.norm1.weight   1x  BF16
+  model.visual.blocks.8.norm2.bias     1x  BF16
+  model.visual.blocks.8.norm2.weight   1x  BF16
+  model.visual.blocks.9.attn.proj.bias   1x  BF16
+  model.visual.blocks.9.attn.proj.weight   1x  BF16
+  model.visual.blocks.9.attn.qkv.bias   1x  BF16
+  model.visual.blocks.9.attn.qkv.weight   1x  BF16
+  model.visual.blocks.9.mlp.linear_fc1.bias   1x  BF16
+  model.visual.blocks.9.mlp.linear_fc1.weight   1x  BF16
+  model.visual.blocks.9.mlp.linear_fc2.bias   1x  BF16
+  model.visual.blocks.9.mlp.linear_fc2.weight   1x  BF16
+  model.visual.blocks.9.norm1.bias     1x  BF16
+  model.visual.blocks.9.norm1.weight   1x  BF16
+  model.visual.blocks.9.norm2.bias     1x  BF16
+  model.visual.blocks.9.norm2.weight   1x  BF16
+  model.visual.merger.linear_fc1.bias   1x  BF16
+  model.visual.merger.linear_fc1.weight   1x  BF16
+  model.visual.merger.linear_fc2.bias   1x  BF16
+  model.visual.merger.linear_fc2.weight   1x  BF16
+  model.visual.merger.norm.bias        1x  BF16
+  model.visual.merger.norm.weight      1x  BF16
+  model.visual.patch_embed.proj.bias   1x  BF16
+  model.visual.patch_embed.proj.weight   1x  BF16
+  model.visual.pos_embed.weight        1x  BF16
+-- what the app's kernels need --
+  layers 32, hidden 4096, heads 16, kv 4, head_dim 256, ffn 12288, context 262144
+  dense (transformer)
+  - head_dim 256 -> shaders/qwen35.cl family
+  - GQA 16/4 = 4 (fits)
+  - q_norm/k_norm present (the PMDL layout wants them)
+  - output head separate (untied)
+
+== Nanbeige/Nanbeige4.3-3B ==
+(no GGUF: config.json + the tensor index)
+-- config.json --
+  architectures = ['NanbeigeForCausalLM']
+  attention_bias = false
+  attention_dropout = 0
+  bos_token_id = 166100
+  eos_token_id = 166101
+  head_dim = 128
+  hidden_act = silu
+  hidden_size = 3072
+  initializer_range = 0.02
+  intermediate_size = 10752
+  kv_channels = 128
+  max_length = None
+  max_position_embeddings = 524288
+  model_type = nanbeige
+  num_attention_heads = 48
+  num_hidden_layers = 22
+  num_key_value_heads = 8
+  num_loops = 2
+  pad_token_id = 0
+  pretraining_tp = 1
+  rms_norm_eps = 1e-05
+  rope_scaling = None
+  rope_theta = 120000000
+  skip_loop_final_norm = false
+  tie_word_embeddings = false
+  torch_dtype = bfloat16
+  transformers_version = 4.51.1
+  use_cache = true
+  vocab_size = 166144
+  embd_pdrop = 0
+  resid_pdrop = 0
+-- files -- 19: .conversion_complete, .gitattributes, README.md, added_tokens.json, config.json, configuration_nanbeige.py, figures/logo_nanbeige.png, figures/nanbeige43_3b_home_figure_2x4.png, figures/wechat.png, generation_config.json, model-00001-of-00002.safetensors, model-00002-of-00002.safetensors, and 7 more
+-- weights: 2 file(s), 7.8 GiB, dtypes BF16 --
+-- tensors (201) by role --
+  input_layernorm.weight              22x  BF16
+  lm_head.weight                       1x  
+  mlp.down_proj.weight                22x  BF16
+  mlp.gate_proj.weight                22x  BF16
+  mlp.up_proj.weight                  22x  BF16
+  model.embed_tokens.weight            1x  
+  model.norm.weight                    1x  BF16
+  post_attention_layernorm.weight     22x  BF16
+  self_attn.k_proj.weight             22x  BF16
+  self_attn.o_proj.weight             22x  BF16
+  self_attn.q_proj.weight             22x  BF16
+  self_attn.v_proj.weight             22x  BF16
+-- what the app's kernels need --
+  layers 22, hidden 3072, heads 48, kv 8, head_dim 128, ffn 10752, context 524288
+  dense (transformer)
+  - head_dim 128 -> shaders/qwen3.cl family
+  - heads/kv = 48/8: chat/engine.c wants a whole ratio <= 4
+  - NO q/k norm: the dense layout must skip them, or the kernels need a variant
+  - output head separate (untied)
+== Nanbeige/Nanbeige4.3-3B:configuration_nanbeige.py (10326 bytes) ==
+# coding=utf-8
+# Copyright 2022 EleutherAI and the HuggingFace Inc. team. All rights reserved.
+#
+# This code is based on EleutherAI's GPT-NeoX library and the GPT-NeoX
+# and OPT implementations in this library. It has been modified from its
+# original forms to accommodate minor architectural differences compared
+# to GPT-NeoX and OPT used by the Meta AI team that trained the model.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+""" Nanbeige model configuration"""
+
+from transformers.configuration_utils import PretrainedConfig
+from transformers.utils import logging
+
+
+logger = logging.get_logger(__name__)
+
+
+class NanbeigeConfig(PretrainedConfig):
+    r"""
+    This is the configuration class to store the configuration of a [`NanbeigeModel`]. It is used to instantiate an Nanbeige
+    model according to the specified arguments, defining the model architecture. Instantiating a configuration with the
+    defaults will yield a similar configuration to that of the LLaMA-7B.
+
+    Configuration objects inherit from [`PretrainedConfig`] and can be used to control the model outputs. Read the
+    documentation from [`PretrainedConfig`] for more information.
+
+
+    Args:
+        vocab_size (`int`, *optional*, defaults to 32000):
+            Vocabulary size of the Nanbeige model. Defines the number of different tokens that can be represented by the
+            `inputs_ids` passed when calling [`NanbeigeModel`]
+        hidden_size (`int`, *optional*, defaults to 4096):
+            Dimension of the hidden representations.
+        intermediate_size (`int`, *optional*, defaults to 11008):
+            Dimension of the MLP representations.
+        num_hidden_layers (`int`, *optional*, defaults to 32):
+            Number of hidden layers in the Transformer decoder.
+        num_attention_heads (`int`, *optional*, defaults to 32):
+            Number of attention heads for each attention layer in the Transformer decoder.
+        num_key_value_heads (`int`, *optional*):
+            This is the number of key_value heads that should be used to implement Grouped Query Attention. If
+            `num_key_value_heads=num_attention_heads`, the model will use Multi Head Attention (MHA), if
+            `num_key_value_heads=1 the model will use Multi Query Attention (MQA) otherwise GQA is used. When
+            converting a multi-head checkpoint to a GQA checkpoint, each group key and value head should be constructed
+            by meanpooling all the original heads within that group. For more details checkout [this
+            paper](https://arxiv.org/pdf/2305.13245.pdf). If it is not specified, will default to
+            `num_attention_heads`.
+        hidden_act (`str` or `function`, *optional*, defaults to `"silu"`):
+            The non-linear activation function (function or string) in the decoder.
+        max_position_embeddings (`int`, *optional*, defaults to 2048):
+            The maximum sequence length that this model might ever be used with. Llama 1 supports up to 2048 tokens,
+            Llama 2 up to 4096, CodeLlama up to 16384.
+        initializer_range (`float`, *optional*, defaults to 0.02):
+            The standard deviation of the truncated_normal_initializer for initializing all weight matrices.
+        rms_norm_eps (`float`, *optional*, defaults to 1e-06):
+            The epsilon used by the rms normalization layers.
+        use_cache (`bool`, *optional*, defaults to `True`):
+            Whether or not the model should return the last key/values attentions (not used by all models). Only
+            relevant if `config.is_decoder=True`.
+        pad_token_id (`int`, *optional*):
+            Padding token id.
+        bos_token_id (`int`, *optional*, defaults to 1):
+            Beginning of stream token id.
+        eos_token_id (`int`, *optional*, defaults to 2):
+            End of stream token id.
+        pretraining_tp (`int`, *optional*, defaults to 1):
+            Experimental feature. Tensor parallelism rank used during pretraining. Please refer to [this
+            document](https://huggingface.co/docs/transformers/main/perf_train_gpu_many#tensor-parallelism) to understand more about it. This value is
+            necessary to ensure exact reproducibility of the pretraining results. Please refer to [this
+            issue](https://github.com/pytorch/pytorch/issues/76232).
+        tie_word_embeddings (`bool`, *optional*, defaults to `False`):
+            Whether to tie weight embeddings
+        rope_theta (`float`, *optional*, defaults to 10000.0):
+            The base period of the RoPE embeddings.
+        rope_scaling (`Dict`, *optional*):
+            Dictionary containing the scaling configuration for the RoPE embeddings. Currently supports two scaling
+            strategies: linear and dynamic. Their scaling factor must be a float greater than 1. The expected format is
+            `{"type": strategy name, "factor": scaling factor}`. When using this flag, don't update
+            `max_position_embeddings` to the expected new maximum. See the following thread for more information on how
+            these scaling strategies behave:
+            https://www.reddit.com/r/LocalLLaMA/comments/14mrgpr/dynamically_scaled_rope_further_increases/. This is an
+            experimental feature, subject to breaking API changes in future versions.
+        attention_bias (`bool`, defaults to `False`, *optional*, defaults to `False`):
+            Whether to use a bias in the query, key, value and output projection layers during self-attention.
+        attention_dropout (`float`, *optional*, defaults to 0.0):
+            The dropout ratio for the attention probabilities.
+        num_loops (`int`, *optional*, defaults to 1):
+            The number of loops for the loop model.
+        loop_loss_weights (`List[float]`, *optional*, defaults to `[]`):
+            The weights for the loop loss.
+        skip_loop_final_norm (`bool`, *optional*, defaults to `False`):
+            Whether to skip final norm after each loop (except the last one).
+
+    ```python
+    >>> from configuration_nanbeige import NanbeigeConfig
+    >>> from modeling_nanbeige import NanbeigeModel
+
+    >>> # Initializing a Nanbeige nanbeige-7b style configuration
+    >>> configuration = NanbeigeConfig()
+
+    >>> # Initializing a model from the nanbeige-7b style configuration
+    >>> model = NanbeigeModel(configuration)
+
+    >>> # Accessing the model configuration
+    >>> configuration = model.config
+    ```"""
+
+    model_type = "nanbeige"
+    keys_to_ignore_at_inference = ["past_key_values"]
+
+    def __init__(
+        self,
+        vocab_size=32000,
+        hidden_size=4096,
+        intermediate_size=11008,
+        num_hidden_layers=32,
+        num_attention_heads=32,
+        num_key_value_heads=None,
+        head_dim=None,
+        hidden_act="silu",
+        max_position_embeddings=2048,
+        initializer_range=0.02,
+        rms_norm_eps=1e-6,
+        use_cache=True,
+        pad_token_id=None,
+        bos_token_id=1,
+        eos_token_id=2,
+        pretraining_tp=1,
+        tie_word_embeddings=False,
+        rope_theta=10000.0,
+        rope_scaling=None,
+        attention_bias=False,
+        attention_dropout=0.0,
+        num_loops=1,
+        loop_loss_weights=None,
+        skip_loop_final_norm=False,
+        **kwargs,
+    ):
+        self.vocab_size = vocab_size
+        self.max_position_embeddings = max_position_embeddings
+        self.hidden_size = hidden_size
+        self.intermediate_size = intermediate_size
+        self.num_hidden_layers = num_hidden_layers
+        self.num_attention_heads = num_attention_heads
+        
+        # Add head_dim logic
+        if head_dim is not None:
+            self.head_dim = head_dim
+        else:
+            self.head_dim = hidden_size // num_attention_heads
+
+        # for backward compatibility
+        if num_key_value_heads is None:
+            num_key_value_heads = num_attention_heads
+
+        self.num_key_value_heads = num_key_value_heads
+        self.hidden_act = hidden_act
+        self.initializer_range = initializer_range
+        self.rms_norm_eps = rms_norm_eps
+        self.pretraining_tp = pretraining_tp
+        self.use_cache = use_cache
+        self.rope_theta = rope_theta
+        self.rope_scaling = rope_scaling
+        self._rope_scaling_validation()
+        self.attention_bias = attention_bias
+        self.attention_dropout = attention_dropout
+        
+        self.num_loops = num_loops
+        self.loop_loss_weights = loop_loss_weights if loop_loss_weights is not None else []
+        self.skip_loop_final_norm = skip_loop_final_norm
+
+        super().__init__(
+            pad_token_id=pad_token_id,
+            bos_token_id=bos_token_id,
+            eos_token_id=eos_token_id,
+            tie_word_embeddings=tie_word_embeddings,
+            **kwargs,
+        )
+
+    def _rope_scaling_validation(self):
+        """
+        Validate the `rope_scaling` configuration.
+        """
+        if self.rope_scaling is None:
+            return
+
+        if not isinstance(self.rope_scaling, dict) or len(self.rope_scaling) != 2:
+            raise ValueError(
+                "`rope_scaling` must be a dictionary with two fields, `type` and `factor`, " f"got {self.rope_scaling}"
+            )
+        rope_scaling_type = self.rope_scaling.get("type", None)
+        rope_scaling_factor = self.rope_scaling.get("factor", None)
+        if rope_scaling_type is None or rope_scaling_type not in ["linear", "dynamic"]:
+            raise ValueError(
+                f"`rope_scaling`'s type field must be one of ['linear', 'dynamic'], got {rope_scaling_type}"
+            )
+        if rope_scaling_factor is None or not isinstance(rope_scaling_factor, float) or rope_scaling_factor <= 1.0:
+            raise ValueError(f"`rope_scaling`'s factor field must be a float > 1, got {rope_scaling_factor}")
+usage: probe_gguf.py [-h] [--url URL] [--file FILE] [--full] [--find FIND]
+                     [--raw REPO PATH]
+                     [repos ...]
+probe_gguf.py: error: give a repository (owner/name), --url or --find
+
+
+== hub search: SmolSwarm-9B ==
+HuggingFaceSwarms/SmolSwarm-9B                           1468 dl  no gguf (safetensors)
+HuggingFaceSwarms/SmolSwarm-9B-GGUF                     25198 dl  10 gguf (SmolSwarm-9B-BF16.gguf 16.7G, SmolSwarm-9B-Mixed-Q4_K_XL.gguf 5.6G, SmolSwarm-9B-Mixed-Q5_K_XL.gguf 6.3G, SmolSwarm-9B-Mixed-Q6_K_XL.gguf 8.2G, SmolSwarm-9B-Mixed-Q8_K_XL.gguf 12.1G, SmolSwarm-9B-Q4_K_M.gguf 5.3G)
+prithivMLmods/SmolSwarm-9B-GGUF                          3376 dl  30 gguf (SmolSwarm-9B.BF16.gguf 17.1G, SmolSwarm-9B.IQ2_M.gguf 3.6G, SmolSwarm-9B.IQ2_S.gguf 3.4G, SmolSwarm-9B.IQ2_XS.gguf 3.3G, SmolSwarm-9B.IQ2_XXS.gguf 3.1G, SmolSwarm-9B.IQ3_M.gguf 4.3G)
+bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF            4679 dl  23 gguf (HuggingFaceSwarms_SmolSwarm-9B-IQ2_M.gguf 3.3G, HuggingFaceSwarms_SmolSwarm-9B-IQ3_M.gguf 4.5G, HuggingFaceSwarms_SmolSwarm-9B-IQ3_XS.gguf 4.0G, HuggingFaceSwarms_SmolSwarm-9B-IQ3_XXS.gguf 3.9G, HuggingFaceSwarms_SmolSwarm-9B-IQ4_NL.gguf 5.4G, HuggingFaceSwarms_SmolSwarm-9B-IQ4_XS.gguf 4.9G)
+mradermacher/SmolSwarm-9B-i1-GGUF                        4870 dl  25 gguf (SmolSwarm-9B.i1-IQ1_M.gguf 2.8G, SmolSwarm-9B.i1-IQ1_S.gguf 2.7G, SmolSwarm-9B.i1-IQ2_M.gguf 3.5G, SmolSwarm-9B.i1-IQ2_S.gguf 3.3G, SmolSwarm-9B.i1-IQ2_XS.gguf 3.2G, SmolSwarm-9B.i1-IQ2_XXS.gguf 3.0G)
+aerless-ai/SmolSwarm-9B-heretic                            40 dl  no gguf (safetensors)
+lewtun/SmolSwarm-9B-SFT-smoke                              39 dl  no gguf (safetensors)
+lewtun/SmolSwarm-9B-SFT                                    24 dl  no gguf (safetensors)
+mradermacher/SmolSwarm-9B-GGUF                           2699 dl  12 gguf (SmolSwarm-9B.IQ4_XS.gguf 4.9G, SmolSwarm-9B.Q2_K.gguf 3.7G, SmolSwarm-9B.Q3_K_L.gguf 4.7G, SmolSwarm-9B.Q3_K_M.gguf 4.4G, SmolSwarm-9B.Q3_K_S.gguf 4.0G, SmolSwarm-9B.Q4_K_M.gguf 5.3G)
+IteraCompute/SmolSwarm-9B-NVFP4                            49 dl  no gguf (safetensors)
+IteraCompute/SmolSwarm-9B-MXFP4                            41 dl  no gguf (safetensors)
+theostuder/SmolSwarm-9B-oQ4h                               70 dl  no gguf (safetensors)
+ggufvault/SmolSwarm-9B-GGUF                               729 dl  3 gguf (SmolSwarm-9B-Q4_K_M.gguf 6.0G, SmolSwarm-9B-Q5_K_M.gguf 6.6G, SmolSwarm-9B-Q6_K.gguf 7.3G)
+ggufvault/SmolSwarm-9B-i1-GGUF                            627 dl  1 gguf (SmolSwarm-9B.i1-IQ4_XS.gguf 5.7G)
+IteraCompute/SmolSwarm-9B-FP8                              28 dl  no gguf (safetensors)
+aerless-ai/SmolSwarm-9B-heretic-GGUF                      327 dl  2 gguf (SmolSwarm-9B-heretic-Q4_K_M.gguf 5.3G, SmolSwarm-9B-heretic-Q5_K_M.gguf 6.0G)
+OSMIA1/OPO-IA-SmolSwarm-9B                                  0 dl  no gguf (safetensors)
+AEUPH/jinxai-smolswarm-9b-btc158-ternary-v1                 0 dl  no gguf (safetensors)
+AEUPH/jinxai-smolswarm-9b-nc5-unclamped-edge                0 dl  no gguf (safetensors)
+
+== hub search: Nanbeige4.3-3B ==
+Nanbeige/Nanbeige4.3-3B                                 23144 dl  no gguf (safetensors)
+Nanbeige/Nanbeige4.3-3B-GGUF                           254858 dl  4 gguf (Nanbeige4.3-3B-BF16.gguf 7.8G, Nanbeige4.3-3B-Q4_K_M.gguf 2.6G, Nanbeige4.3-3B-Q6_K.gguf 3.5G, Nanbeige4.3-3B-Q8_0.gguf 4.1G)
+WarCollarIndustries/Nanbeige4.3-3B-Chiseled               269 dl  no gguf (safetensors)
+barozp/Nanbeige4.3-3B-Uncensored-GGUF                   21212 dl  2 gguf (Nanbeige4.3-3B-Uncensored-Q4_K_M.gguf 2.4G, Nanbeige4.3-3B-Uncensored-Q8_0.gguf 4.1G)
+Nanbeige/Nanbeige4.3-3B-Dflash2-GGUF                    12138 dl  4 gguf (Nanbeige4.3-3B-Dflash2-BF16.gguf 1.6G, Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf 0.5G, Nanbeige4.3-3B-Dflash2-Q6_K.gguf 0.7G, Nanbeige4.3-3B-Dflash2-Q8_0.gguf 0.9G)
+harness-hub/Nanbeige4.3-3B-pi-adapted                     105 dl  no gguf (safetensors)
+WarCollarIndustries/Nanbeige4.3-3B-Chiseled-GGUF         1412 dl  10 gguf (Nanbeige4.3-3B-Chiseled-F16.gguf 7.8G, Nanbeige4.3-3B-Chiseled-IQ4_XS-imatrix.gguf 2.4G, Nanbeige4.3-3B-Chiseled-Q3_K_M-imatrix.gguf 2.2G, Nanbeige4.3-3B-Chiseled-Q4_K_M-imatrix.gguf 2.6G, Nanbeige4.3-3B-Chiseled-Q4_K_S-imatrix.gguf 2.5G, Nanbeige4.3-3B-Chiseled-Q5_K_M-imatrix.gguf 2.8G)
+Zzzzooo/Nanbeige4.3-3B-PHOTON                            1149 dl  3 gguf (Nanbeige4.3-3B-Hybrid-AttnQ6-FfnQ4-imatrix.gguf 2.8G, Nanbeige4.3-3B-Hybrid-AttnQ6-FfnQ5-imatrix.gguf 3.0G, Nanbeige4.3-3B-Q5_K_M-imatrix.gguf 2.9G)
+luluw/Nanbeige4.3-3B-en-64k-trim-GGUF                     798 dl  3 gguf (Nanbeige4.3-3B-en-64k-trim-Q4_K_M.gguf 2.1G, Nanbeige4.3-3B-en-64k-trim-Q6_K.gguf 2.9G, Nanbeige4.3-3B-en-64k-trim-Q8_0.gguf 3.5G)
+bartowski/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-GGUF     3817 dl  23 gguf (WarCollarIndustries_Nanbeige4.3-3B-Chiseled-IQ2_M.gguf 1.5G, WarCollarIndustries_Nanbeige4.3-3B-Chiseled-IQ3_M.gguf 2.1G, WarCollarIndustries_Nanbeige4.3-3B-Chiseled-IQ3_XS.gguf 1.8G, WarCollarIndustries_Nanbeige4.3-3B-Chiseled-IQ3_XXS.gguf 1.8G, WarCollarIndustries_Nanbeige4.3-3B-Chiseled-IQ4_NL.gguf 2.5G, WarCollarIndustries_Nanbeige4.3-3B-Chiseled-IQ4_XS.gguf 2.3G)
+onemunanoyo/Nanbeige4.3-3B-Abliterated-GGUF              7284 dl  4 gguf (Nanbeige4.3-Abliterated-BF16.gguf 7.8G, Nanbeige4.3-Abliterated-Q4_K_M.gguf 2.4G, Nanbeige4.3-Abliterated-Q6_K_XL.gguf 3.5G, Nanbeige4.3-Abliterated-Q8_0.gguf 4.1G)
+AtomicChat/Nanbeige4.3-3B-GGUF                           9310 dl  13 gguf (Nanbeige4.3-3B-AD-IQ2_S.gguf 1.8G, Nanbeige4.3-3B-AD-IQ3_S.gguf 2.1G, Nanbeige4.3-3B-AD-IQ3_XXS.gguf 1.9G, Nanbeige4.3-3B-AD-IQ4_XS.gguf 2.5G, Nanbeige4.3-3B-AD-Q4_K_M.gguf 2.6G, Nanbeige4.3-3B-AD-Q5_K_M.gguf 2.9G)
+Vortexal2/Nanbeige4.3-3B-Vision                          2178 dl  3 gguf (Nanbeige4.3-3B-Vision-Q4_K_M.gguf 2.6G, Nanbeige4.3-3B-Vision-Q6_K.gguf 3.5G, Nanbeige4.3-3B-Vision-Q8_0.gguf 4.1G)
+DuoNeural/Nanbeige4.3-3B-Aegis-SecOps-GGUF               2928 dl  10 gguf (Nanbeige4.3-3B-Aegis-SecOps-BF16.gguf 7.8G, Nanbeige4.3-3B-Aegis-SecOps-IQ2_M.gguf 1.5G, Nanbeige4.3-3B-Aegis-SecOps-IQ2_XXS.gguf 1.3G, Nanbeige4.3-3B-Aegis-SecOps-IQ3_M.gguf 1.9G, Nanbeige4.3-3B-Aegis-SecOps-IQ3_XXS.gguf 1.7G, Nanbeige4.3-3B-Aegis-SecOps-IQ4_XS.gguf 2.2G)
+jstarks/Nanbeige4.3-3B-Agentic-Cache-Weight-Space-Programming     1058 dl  10 gguf (Nanbeige4.3-3B-Agentic-Cache-WSP-Q4_K_M.gguf 2.7G, Nanbeige4.3-3B-Agentic-Cache-WSP-v2-Q4_K_M.gguf 2.7G, Nanbeige4.3-3B-Agentic-Cache-WSP-v2-en90k-Q4_K_M.gguf 2.3G, adapters/outlier_k_q8_donor.gguf 0.0G, adapters/wsp_nb3b_action.gguf 0.0G, adapters/wsp_nb3b_compact_think.gguf 0.0G)
+banyohavlusu23/nanbeige4.3-3b-coder-GGUF                 3467 dl  8 gguf (Nanbeige4.3-3B-IQ2_XS.gguf 1.4G, Nanbeige4.3-3B-IQ3_M.gguf 1.9G, Nanbeige4.3-3B-IQ3_XXS.gguf 1.7G, Nanbeige4.3-3B-IQ4_XS.gguf 2.2G, Nanbeige4.3-3B-Q3_K_M.gguf 2.0G, Nanbeige4.3-3B-Q4_K_S.gguf 2.3G)
+IteraCompute/Nanbeige4.3-3B-MXFP4                         188 dl  no gguf (safetensors)
+Xylolabs/Nanbeige4.3-3B-NVFP4                             545 dl  no gguf (safetensors)
+wesjos/Nanbeige4.3-3B-CuteHuman                           195 dl  no gguf (safetensors)
+DamiaPoquet/Nanbeige4.3-3B-SecOps                         124 dl  no gguf (safetensors)
+AmaLS367/Nanbeige4.3-3B-AmaFloat                           93 dl  no gguf
+prithivMLmods/Nanbeige4.3-3B-pi-adapted-bf16               87 dl  no gguf (safetensors)
+prithivMLmods/Nanbeige4.3-3B-pi-adapted-GGUF             4082 dl  33 gguf (Nanbeige4.3-3B-pi-adapted.BF16.gguf 7.8G, Nanbeige4.3-3B-pi-adapted.IQ2_M.gguf 1.5G, Nanbeige4.3-3B-pi-adapted.IQ2_S.gguf 1.5G, Nanbeige4.3-3B-pi-adapted.IQ2_XS.gguf 1.4G, Nanbeige4.3-3B-pi-adapted.IQ2_XXS.gguf 1.3G, Nanbeige4.3-3B-pi-adapted.IQ3_M.gguf 1.9G)
+tiggychan/Nanbeige4.3-3B-Hexagon-NPU-GGUF                1020 dl  2 gguf (Nanbeige4.3-3B-HEX-IQ4_NL.gguf 2.5G, Nanbeige4.3-3B-HEX-MXFP4.gguf 2.1G)
+WarCollarIndustries/Nanbeige4.3-3B-Chiseled-DFlash2-GGUF      211 dl  2 gguf (Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf 0.5G, Nanbeige4.3-3B-Dflash2-Q6_K.gguf 0.7G)
+niruai/Nanbeige4.3-3B-GGUF                               6944 dl  15 gguf (Nanbeige4.3-3B-BF16.gguf 7.8G, Nanbeige4.3-3B-IQ1_M.gguf 1.2G, Nanbeige4.3-3B-IQ2_M.gguf 1.5G, Nanbeige4.3-3B-IQ2_S.gguf 1.5G, Nanbeige4.3-3B-IQ2_XS.gguf 1.4G, Nanbeige4.3-3B-IQ2_XXS.gguf 1.3G)
+mradermacher/Nanbeige4.3-3B-Chiseled-i1-GGUF             3296 dl  25 gguf (Nanbeige4.3-3B-Chiseled.i1-IQ1_M.gguf 1.2G, Nanbeige4.3-3B-Chiseled.i1-IQ1_S.gguf 1.1G, Nanbeige4.3-3B-Chiseled.i1-IQ2_M.gguf 1.5G, Nanbeige4.3-3B-Chiseled.i1-IQ2_S.gguf 1.5G, Nanbeige4.3-3B-Chiseled.i1-IQ2_XS.gguf 1.4G, Nanbeige4.3-3B-Chiseled.i1-IQ2_XXS.gguf 1.3G)
+JoaoZaokk/Nanbeige4.3-3B-Eigen-Native                      74 dl  no gguf (safetensors)
+Mattres/Nanbeige4.3-3B-Dflash2-EXL3-4.0bpw                 53 dl  no gguf (safetensors)
+Mattres/Nanbeige4.3-3B-EXL3-8.0bpw                         45 dl  no gguf (safetensors)
+firelzrd/Nanbeige4.3-3B-Chiseled-HIA-GGUF                 292 dl  1 gguf (Nanbeige4.3-3B-Chiseled-Q8_0.gguf 4.1G)
+han669/Tweet-Writer-v2.1-Nanbeige4.3-3B-GGUF                2 dl  1 gguf (Tweet-Writer-v2.1-Nanbeige4.3-3B.Q4_K_M.gguf 2.4G)
+master-is-six/Nanbeige4.3-3B-Uncensored                   584 dl  no gguf (safetensors)
+master-is-six/Nanbeige4.3-3B-RP-Uncensored-GGUF          5854 dl  5 gguf (Nanbeige4.3-3B-RP-Uncensored-IQ4_XS.gguf 2.2G, Nanbeige4.3-3B-RP-Uncensored-Q4_K_M.gguf 2.4G, Nanbeige4.3-3B-RP-Uncensored-Q5_K_M.gguf 2.8G, Nanbeige4.3-3B-RP-Uncensored-Q6_K.gguf 3.2G, Nanbeige4.3-3B-RP-Uncensored-Q8_0.gguf 4.1G)
+master-is-six/Nanbeige4.3-3B-Uncensored-MLX-4bit          453 dl  no gguf (safetensors)
+mradermacher/Nanbeige4.3-3B-Uncensored-i1-GGUF           5922 dl  25 gguf (Nanbeige4.3-3B-Uncensored.i1-IQ1_M.gguf 1.2G, Nanbeige4.3-3B-Uncensored.i1-IQ1_S.gguf 1.1G, Nanbeige4.3-3B-Uncensored.i1-IQ2_M.gguf 1.5G, Nanbeige4.3-3B-Uncensored.i1-IQ2_S.gguf 1.5G, Nanbeige4.3-3B-Uncensored.i1-IQ2_XS.gguf 1.4G, Nanbeige4.3-3B-Uncensored.i1-IQ2_XXS.gguf 1.3G)
+Soulfate24/Nanbeige4.3-3B-DFlash2-Paretrix-GGUF          4602 dl  9 gguf (dflash-Paretrix-Balanced.gguf 0.6G, imatrix.gguf 0.0G, model-Paretrix-Compact-33pc.gguf 2.8G, model-Paretrix-Fidelity-48pc.gguf 3.7G, model-Paretrix-Mini-30pc.gguf 2.6G, model-Paretrix-Nano-27pc.gguf 2.4G)
+alexwengg/Nanbeige4.3-33B-MLX-3bit                        161 dl  no gguf (safetensors)
+shefowl/Nanbeige4.3-33B-Draft-3B-GGUF                     318 dl  1 gguf (Nanbeige4.3-33B-Draft-3B-Q4_K_M.gguf 2.4G)
+shefowl/Nanbeige4.3-33B-Draft-3B                           74 dl  no gguf (safetensors)

@@ -7,11 +7,258 @@ on:
   push:
     paths: ["ci/probe"]
   workflow_dispatch:
+    inputs:
+      repos:
+        description: "models to look at (owner/name, space separated)"
+        type: string
+        default: "HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B"
+      find:
+        description: "names to search the hub for (space separated)"
+        type: string
+        default: "SmolSwarm-9B Nanbeige4.3-3B"
+      raw:
+        description: "repo:path of a small file to print as it is (space separated)"
+        type: string
+        default: "Nanbeige/Nanbeige4.3-3B:configuration_nanbeige.py"
+      gguf:
+        description: "the dense model's BF16 GGUF to convert (a URL or a path)"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-BF16.gguf"
+      dname:
+        description: "the dense model's name (its file is models/<dname>.bin)"
+        type: string
+        default: "nanbeige-4.3-3b-dense"
+      swarm_gguf:
+        description: "SmolSwarm-9B's BF16 GGUF (the swarm job converts it with the 9B's converter)"
+        type: string
+        default: "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF/resolve/main/SmolSwarm-9B-BF16.gguf"
+      xgguf:
+        description: "another GGUF to inspect in the gguf job (a URL): its metadata and every tensor"
+        type: string
+        default: ""
+      tj:
+        description: "the model's tokenizer.json (a URL or a path): the token list plus the merge table the GGUF may lack"
+        type: string
+        default: "https://huggingface.co/Nanbeige/Nanbeige4.3-3B/resolve/main/tokenizer.json"
+      gate_up:
+        description: "gate/up in q3s (3.5 bits) or q4s"
+        type: choice
+        options: [q3s, q4s]
+        default: q3s
 
 permissions:
   contents: write
 
 jobs:
+  swarm:
+    name: SmolSwarm-9B, converted as the 9B (same kernels)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: the layout the converter writes (no network)
+        run: python tests/ornith_layout_test.py 2>&1 | tee -a swarm.txt
+      - name: the tokenizer of the 9B is this model's (Qwen3.5's vocabulary) -- against the GGUF's own list
+        run: |
+          set -o pipefail
+          python .github/scripts/tok_compare.py "${{ inputs.swarm_gguf }}" chat/assets/tokenizer.bin 2>&1 | tee -a swarm.txt
+      - uses: actions/cache@v4
+        id: weights
+        with:
+          path: models
+          key: swarm-${{ hashFiles('pc/ornith_convert.py', 'pc/q4.py', 'pc/q3.py') }}
+      - name: convert
+        if: steps.weights.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          python pc/ornith_convert.py convert --file "${{ inputs.swarm_gguf }}" \
+            --name smolswarm-9b-q4s --mtp-name smolswarm-9b-mtp --idx chat/assets_swarm --no-mtp 2>&1 | tee -a swarm.txt
+      - name: what it came to
+        run: |
+          { ls -l models/smolswarm-9b-q4s.bin models/smolswarm-9b-q4s.json chat/assets_swarm/ 2>&1
+            sha256sum chat/assets_swarm/model.idx models/smolswarm-9b-q4s.json 2>&1; } | tee -a swarm.txt
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: swarm-weights-${{ github.run_id }}
+      - name: say why it failed
+        if: failure()
+        run: |
+          for f in swarm.txt; do
+            [ -f "$f" ] || continue
+            tail -c 3000 "$f" | sed 's/\\r//g' | while IFS= read -r line; do echo "::error title=swarm::$line"; done
+          done
+      - name: publish the logs (and the index) to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-${{ github.job }}"
+          mkdir -p "$d"
+          [ -e swarm.txt ] && cp -f swarm.txt "$d"/
+          for f in chat/assets_swarm/model.idx; do [ -e "$f" ] && cp -f "$f" "$d"/ || true; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d"
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (${{ github.job }})"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$BRANCH" || true
+            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git push -q origin "HEAD:$BRANCH" && break || sleep 10
+          done
+
+  dense:
+    name: a dense model, converted and checked
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: the converter's and the tokenizer's tests (no network)
+        run: |
+          set -o pipefail
+          python tests/dense_convert_test.py 2>&1 | tee -a dense.txt
+          python tests/ptok_test.py 2>&1 | tee -a dense.txt
+      - name: Hugging Face's tokenizers (the tokenizer step compares the ids with it)
+        if: inputs.tj != ''
+        run: pip install --quiet tokenizers || true
+      - name: what the model is
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py inspect --gguf "${{ inputs.gguf }}" 2>&1 | tee -a dense.txt
+      - uses: actions/cache@v4
+        id: weights
+        with:
+          path: models
+          key: dense-${{ inputs.dname }}-${{ hashFiles('pc/dense_convert.py', 'pc/q4.py', 'pc/q3.py', 'pc/ornith_convert.py') }}
+      - name: convert
+        if: steps.weights.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py convert --gguf "${{ inputs.gguf }}" --name "${{ inputs.dname }}" \
+            --gate-up "${{ inputs.gate_up }}" 2>&1 | tee -a dense.txt
+      - name: check against the source
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py check --gguf "${{ inputs.gguf }}" --name "${{ inputs.dname }}" 2>&1 | tee -a dense.txt
+      - name: the tokenizer, out of the model's own token list (the lm_head's order)
+        run: |
+          set -o pipefail
+          python pc/dense_convert.py tokenizer --gguf "${{ inputs.gguf }}" --tj "${{ inputs.tj }}" 2>&1 | tee -a dense.txt | tee tok.txt
+      - name: what it came to
+        run: |
+          { ls -l models/*.bin models/*.json chat/assets_3b/model.idx chat/assets_3b/tokenizer.bin 2>&1
+            du -sh models 2>&1
+            sha256sum chat/assets_3b/model.idx models/*.json 2>&1; } | tee -a dense.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dense-model-index
+          path: |
+            dense.txt
+            chat/assets_3b/model.idx
+            chat/assets_3b/tokenizer.bin
+            models/*.json
+      - name: say why it failed
+        if: failure()
+        run: |
+          for f in tok.txt dense.txt; do
+            [ -f "$f" ] || continue
+            tail -c 3000 "$f" | sed 's/\\r//g' | grep -v '^ *[0-9]*\.[a-z_]*: ok' | while IFS= read -r line; do
+              echo "::error title=$f::$line"
+            done
+          done
+
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-${{ github.job }}"
+          mkdir -p "$d"
+          [ -e dense.txt ] && cp -f dense.txt "$d"/
+          [ -e chat/assets_3b/model.idx ] && cp -f chat/assets_3b/model.idx "$d"/ || true
+          [ -e chat/assets_3b/tokenizer.bin ] && cp -f chat/assets_3b/tokenizer.bin "$d"/ || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d"
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (${{ github.job }})"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$BRANCH" || true
+            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git pull -q --rebase origin "$BRANCH" 2>/dev/null || true
+            git push -q origin "HEAD:$BRANCH" && break || sleep 10
+          done
+
+  shapes:
+    name: what shape are these models
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: self-test of the probe
+        run: python tests/probe_gguf_test.py
+      - name: ask the files
+        env:
+          REPOS: ${{ inputs.repos }}
+          FINDS: ${{ inputs.find }}
+          RAWS: ${{ inputs.raw }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -o pipefail
+          repos="${REPOS:-HuggingFaceSwarms/SmolSwarm-9B Nanbeige/Nanbeige4.3-3B}"
+          echo "probing: $repos" | tee shapes.txt
+          for r in $repos; do
+            python pc/probe_gguf.py "$r" 2>&1 | tee -a shapes.txt || echo "FAILED: $r" | tee -a shapes.txt
+          done
+          for rp in ${RAWS}; do
+            python pc/probe_gguf.py --raw "${rp%%:*}" "${rp#*:}" 2>&1 | tee -a shapes.txt || true
+          done
+          for q in ${FINDS:-SmolSwarm-9B Nanbeige4.3-3B}; do
+            echo "" | tee -a shapes.txt
+            echo "== hub search: $q ==" | tee -a shapes.txt
+            python pc/probe_gguf.py --find "$q" 2>&1 | tee -a shapes.txt || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gguf-shapes
+          path: "*.txt"
+      - name: publish the logs to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          d="ci/last-run/$(date -u +%Y%m%dT%H%M%SZ)-${{ github.job }}"
+          mkdir -p "$d"
+          for f in *.txt; do [ -e "$f" ] && cp -f "$f" "$d"/; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d"
+          git diff --cached --quiet && exit 0
+          git commit -q -m "ci: logs of ${{ github.workflow }} ${{ github.run_id }} (${{ github.job }})"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$BRANCH" || true
+            git rebase -q "origin/$BRANCH" 2>/dev/null || git rebase --abort 2>/dev/null || true
+            git push -q origin "HEAD:$BRANCH" && break || sleep 10
+          done
+
   gguf:
     name: Ornith-1.5-9B GGUF (metadata, tensors, tokenizer)
     runs-on: ubuntu-latest
@@ -29,6 +276,12 @@ jobs:
           set -o pipefail
           python pc/ornith_convert.py inspect 2>&1 | tee inspect.txt
           python pc/ornith_check_layout.py 2>&1 | tee layout.txt
+      - name: inspect another GGUF (metadata and every tensor)
+        if: inputs.xgguf != ''
+        run: |
+          set -o pipefail
+          python .github/scripts/inspect_gguf.py "${{ inputs.xgguf }}" 2>&1 | tee -a inspect.txt
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

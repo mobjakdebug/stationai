@@ -36,7 +36,9 @@
 #endif
 #define ATT_BLOCK 64
 #define ATT_MAX_BLOCKS (MAX_SEQ / ATT_BLOCK)
-#define GQ_MAX 4                                // q heads per kv head (Qwen3: 2 or 4; Qwen3.5-4B: 4)
+#ifndef GQ_MAX
+#define GQ_MAX 4                            // q heads per kv head (Qwen3: 2 or 4; Qwen3.5-4B: 4;
+#endif                                      // Nanbeige4.3-3B: 48 / 8 = 6, so dense_decoder.cl sets 8)
 #define EPT (HEAD_DIM / 64)                     // elements of a head per thread, with 64 threads
 #define DPW (HEAD_DIM / 4)                      // dimensions per wave in the score pass
 #define HALFV ATTN_NAME(halfv_t)

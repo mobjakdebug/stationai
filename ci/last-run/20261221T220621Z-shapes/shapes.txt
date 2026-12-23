@@ -1,0 +1,656 @@
+probing: Nanbeige/Nanbeige4.3-3B-GGUF
+
+== Nanbeige/Nanbeige4.3-3B-GGUF ==
+file: Nanbeige4.3-3B-Q4_K_M.gguf (2.60 GiB as listed; 4.0 MiB read)
+architecture: nanbeige   name: Nanbeige4.3 3B AA   tensors: 201
+vocab: 166144   pre: default   chat template: 8003 chars   bos 166100 eos 166101
+-- metadata (16 keys) --
+  general.file_type = 15
+  general.quantization_version = 2
+  nanbeige.attention.head_count = 48
+  nanbeige.attention.head_count_kv = 8
+  nanbeige.attention.key_length = 128
+  nanbeige.attention.layer_norm_rms_epsilon = 1e-05
+  nanbeige.attention.value_length = 128
+  nanbeige.block_count = 22
+  nanbeige.context_length = 524288
+  nanbeige.embedding_length = 3072
+  nanbeige.feed_forward_length = 10752
+  nanbeige.num_loops = 2
+  nanbeige.rope.dimension_count = 128
+  nanbeige.rope.freq_base = 1.2e+08
+  nanbeige.skip_loop_final_norm = 0
+  nanbeige.vocab_size = 166144
+-- tensors by role (12 roles, 201 tensors) --
+  attn_k.weight                       22x  [1024x3072] Q6_K
+  attn_norm.weight                    22x  [3072] F32
+  attn_output.weight                  22x  [3072x6144] Q6_K
+  attn_q.weight                       22x  [6144x3072] Q6_K
+  attn_v.weight                       22x  [1024x3072] Q6_K
+  ffn_down.weight                     22x  [3072x10752] Q5_K
+  ffn_gate.weight                     22x  [10752x3072] Q4_K
+  ffn_norm.weight                     22x  [3072] F32
+  ffn_up.weight                       22x  [10752x3072] Q4_K
+  output.weight                        1x  [166144x3072] Q6_K
+  output_norm.weight                   1x  [3072] F32
+  token_embd.weight                    1x  [166144x3072] Q6_K
+-- 4.17 G parameters in the file --
+-- what the app's kernels need --
+  layers 22, hidden 3072, heads 48, kv 8, head_dim 128, ffn 10752, context 524288, Q6_K
+  dense (transformer)
+  - head_dim 128 -> shaders/qwen3.cl family
+  - heads/kv = 48/8: chat/engine.c wants a whole ratio <= 4
+  - NO q/k norm: the dense layout must skip them, or the kernels need a variant
+  - output head separate (untied)
+== Nanbeige/Nanbeige4.3-3B:configuration_nanbeige.py (10326 bytes) ==
+# coding=utf-8
+# Copyright 2022 EleutherAI and the HuggingFace Inc. team. All rights reserved.
+#
+# This code is based on EleutherAI's GPT-NeoX library and the GPT-NeoX
+# and OPT implementations in this library. It has been modified from its
+# original forms to accommodate minor architectural differences compared
+# to GPT-NeoX and OPT used by the Meta AI team that trained the model.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+""" Nanbeige model configuration"""
+
+from transformers.configuration_utils import PretrainedConfig
+from transformers.utils import logging
+
+
+logger = logging.get_logger(__name__)
+
+
+class NanbeigeConfig(PretrainedConfig):
+    r"""
+    This is the configuration class to store the configuration of a [`NanbeigeModel`]. It is used to instantiate an Nanbeige
+    model according to the specified arguments, defining the model architecture. Instantiating a configuration with the
+    defaults will yield a similar configuration to that of the LLaMA-7B.
+
+    Configuration objects inherit from [`PretrainedConfig`] and can be used to control the model outputs. Read the
+    documentation from [`PretrainedConfig`] for more information.
+
+
+    Args:
+        vocab_size (`int`, *optional*, defaults to 32000):
+            Vocabulary size of the Nanbeige model. Defines the number of different tokens that can be represented by the
+            `inputs_ids` passed when calling [`NanbeigeModel`]
+        hidden_size (`int`, *optional*, defaults to 4096):
+            Dimension of the hidden representations.
+        intermediate_size (`int`, *optional*, defaults to 11008):
+            Dimension of the MLP representations.
+        num_hidden_layers (`int`, *optional*, defaults to 32):
+            Number of hidden layers in the Transformer decoder.
+        num_attention_heads (`int`, *optional*, defaults to 32):
+            Number of attention heads for each attention layer in the Transformer decoder.
+        num_key_value_heads (`int`, *optional*):
+            This is the number of key_value heads that should be used to implement Grouped Query Attention. If
+            `num_key_value_heads=num_attention_heads`, the model will use Multi Head Attention (MHA), if
+            `num_key_value_heads=1 the model will use Multi Query Attention (MQA) otherwise GQA is used. When
+            converting a multi-head checkpoint to a GQA checkpoint, each group key and value head should be constructed
+            by meanpooling all the original heads within that group. For more details checkout [this
+            paper](https://arxiv.org/pdf/2305.13245.pdf). If it is not specified, will default to
+            `num_attention_heads`.
+        hidden_act (`str` or `function`, *optional*, defaults to `"silu"`):
+            The non-linear activation function (function or string) in the decoder.
+        max_position_embeddings (`int`, *optional*, defaults to 2048):
+            The maximum sequence length that this model might ever be used with. Llama 1 supports up to 2048 tokens,
+            Llama 2 up to 4096, CodeLlama up to 16384.
+        initializer_range (`float`, *optional*, defaults to 0.02):
+            The standard deviation of the truncated_normal_initializer for initializing all weight matrices.
+        rms_norm_eps (`float`, *optional*, defaults to 1e-06):
+            The epsilon used by the rms normalization layers.
+        use_cache (`bool`, *optional*, defaults to `True`):
+            Whether or not the model should return the last key/values attentions (not used by all models). Only
+            relevant if `config.is_decoder=True`.
+        pad_token_id (`int`, *optional*):
+            Padding token id.
+        bos_token_id (`int`, *optional*, defaults to 1):
+            Beginning of stream token id.
+        eos_token_id (`int`, *optional*, defaults to 2):
+            End of stream token id.
+        pretraining_tp (`int`, *optional*, defaults to 1):
+            Experimental feature. Tensor parallelism rank used during pretraining. Please refer to [this
+            document](https://huggingface.co/docs/transformers/main/perf_train_gpu_many#tensor-parallelism) to understand more about it. This value is
+            necessary to ensure exact reproducibility of the pretraining results. Please refer to [this
+            issue](https://github.com/pytorch/pytorch/issues/76232).
+        tie_word_embeddings (`bool`, *optional*, defaults to `False`):
+            Whether to tie weight embeddings
+        rope_theta (`float`, *optional*, defaults to 10000.0):
+            The base period of the RoPE embeddings.
+        rope_scaling (`Dict`, *optional*):
+            Dictionary containing the scaling configuration for the RoPE embeddings. Currently supports two scaling
+            strategies: linear and dynamic. Their scaling factor must be a float greater than 1. The expected format is
+            `{"type": strategy name, "factor": scaling factor}`. When using this flag, don't update
+            `max_position_embeddings` to the expected new maximum. See the following thread for more information on how
+            these scaling strategies behave:
+            https://www.reddit.com/r/LocalLLaMA/comments/14mrgpr/dynamically_scaled_rope_further_increases/. This is an
+            experimental feature, subject to breaking API changes in future versions.
+        attention_bias (`bool`, defaults to `False`, *optional*, defaults to `False`):
+            Whether to use a bias in the query, key, value and output projection layers during self-attention.
+        attention_dropout (`float`, *optional*, defaults to 0.0):
+            The dropout ratio for the attention probabilities.
+        num_loops (`int`, *optional*, defaults to 1):
+            The number of loops for the loop model.
+        loop_loss_weights (`List[float]`, *optional*, defaults to `[]`):
+            The weights for the loop loss.
+        skip_loop_final_norm (`bool`, *optional*, defaults to `False`):
+            Whether to skip final norm after each loop (except the last one).
+
+    ```python
+    >>> from configuration_nanbeige import NanbeigeConfig
+    >>> from modeling_nanbeige import NanbeigeModel
+
+    >>> # Initializing a Nanbeige nanbeige-7b style configuration
+    >>> configuration = NanbeigeConfig()
+
+    >>> # Initializing a model from the nanbeige-7b style configuration
+    >>> model = NanbeigeModel(configuration)
+
+    >>> # Accessing the model configuration
+    >>> configuration = model.config
+    ```"""
+
+    model_type = "nanbeige"
+    keys_to_ignore_at_inference = ["past_key_values"]
+
+    def __init__(
+        self,
+        vocab_size=32000,
+        hidden_size=4096,
+        intermediate_size=11008,
+        num_hidden_layers=32,
+        num_attention_heads=32,
+        num_key_value_heads=None,
+        head_dim=None,
+        hidden_act="silu",
+        max_position_embeddings=2048,
+        initializer_range=0.02,
+        rms_norm_eps=1e-6,
+        use_cache=True,
+        pad_token_id=None,
+        bos_token_id=1,
+        eos_token_id=2,
+        pretraining_tp=1,
+        tie_word_embeddings=False,
+        rope_theta=10000.0,
+        rope_scaling=None,
+        attention_bias=False,
+        attention_dropout=0.0,
+        num_loops=1,
+        loop_loss_weights=None,
+        skip_loop_final_norm=False,
+        **kwargs,
+    ):
+        self.vocab_size = vocab_size
+        self.max_position_embeddings = max_position_embeddings
+        self.hidden_size = hidden_size
+        self.intermediate_size = intermediate_size
+        self.num_hidden_layers = num_hidden_layers
+        self.num_attention_heads = num_attention_heads
+        
+        # Add head_dim logic
+        if head_dim is not None:
+            self.head_dim = head_dim
+        else:
+            self.head_dim = hidden_size // num_attention_heads
+
+        # for backward compatibility
+        if num_key_value_heads is None:
+            num_key_value_heads = num_attention_heads
+
+        self.num_key_value_heads = num_key_value_heads
+        self.hidden_act = hidden_act
+        self.initializer_range = initializer_range
+        self.rms_norm_eps = rms_norm_eps
+        self.pretraining_tp = pretraining_tp
+        self.use_cache = use_cache
+        self.rope_theta = rope_theta
+        self.rope_scaling = rope_scaling
+        self._rope_scaling_validation()
+        self.attention_bias = attention_bias
+        self.attention_dropout = attention_dropout
+        
+        self.num_loops = num_loops
+        self.loop_loss_weights = loop_loss_weights if loop_loss_weights is not None else []
+        self.skip_loop_final_norm = skip_loop_final_norm
+
+        super().__init__(
+            pad_token_id=pad_token_id,
+            bos_token_id=bos_token_id,
+            eos_token_id=eos_token_id,
+            tie_word_embeddings=tie_word_embeddings,
+            **kwargs,
+        )
+
+    def _rope_scaling_validation(self):
+        """
+        Validate the `rope_scaling` configuration.
+        """
+        if self.rope_scaling is None:
+            return
+
+        if not isinstance(self.rope_scaling, dict) or len(self.rope_scaling) != 2:
+            raise ValueError(
+                "`rope_scaling` must be a dictionary with two fields, `type` and `factor`, " f"got {self.rope_scaling}"
+            )
+        rope_scaling_type = self.rope_scaling.get("type", None)
+        rope_scaling_factor = self.rope_scaling.get("factor", None)
+        if rope_scaling_type is None or rope_scaling_type not in ["linear", "dynamic"]:
+            raise ValueError(
+                f"`rope_scaling`'s type field must be one of ['linear', 'dynamic'], got {rope_scaling_type}"
+            )
+        if rope_scaling_factor is None or not isinstance(rope_scaling_factor, float) or rope_scaling_factor <= 1.0:
+            raise ValueError(f"`rope_scaling`'s factor field must be a float > 1, got {rope_scaling_factor}")
+usage: probe_gguf.py [-h] [--url URL] [--file FILE] [--full] [--find FIND]
+                     [--raw REPO PATH]
+                     [repos ...]
+probe_gguf.py: error: give a repository (owner/name), --url or --find
+
+== Nanbeige/Nanbeige4.3-3B:README.md (24898 bytes) ==
+---
+license: apache-2.0
+language:
+- en
+- zh
+library_name: transformers
+pipeline_tag: text-generation
+tags:
+- llm
+- nanbeige
+- agent
+base_model:
+- Nanbeige/Nanbeige4.2-3B
+---
+
+<div align="center">
+<img src="figures/logo_nanbeige.png" width="220" alt="Nanbeige Logo">
+</div>
+
+<div align="center" style="line-height: 1;">
+  <a href="https://huggingface.co/Nanbeige" target="_blank" style="margin: 2px;">
+    <img alt="Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Nanbeige-ffc107?color=ffc107&logoColor=white" style="display: inline-block; vertical-align: middle;"/>
+  </a>
+  <a href="https://modelscope.cn/organization/nanbeige" target="_blank" style="margin: 2px;">
+    <img alt="ModelScope" src="https://img.shields.io/badge/%F0%9F%A4%96%20ModelScope-Nanbeige-624AFF?logo=modelscope&logoColor=white" style="display: inline-block; vertical-align: middle;"/>
+  </a>
+  <a href="https://github.com/Nanbeige/" target="_blank" style="margin: 2px;">
+    <img alt="GitHub" src="https://img.shields.io/badge/GitHub-Nanbeige-181717?logo=github&logoColor=white" style="display: inline-block; vertical-align: middle;"/>
+  </a>
+</div>
+
+<div align="center" style="line-height: 1;">
+  <a href="https://x.com/nanbeige" target="_blank" style="margin: 2px;">
+    <img alt="Twitter" src="https://img.shields.io/badge/Twitter-Nanbeige-000000?logo=x&logoColor=white" style="display: inline-block; vertical-align: middle;"/>
+  </a>
+  <a href="https://discord.gg/H6pNjbt8Ad" target="_blank" style="margin: 2px;">
+    <img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Chat-5865F2?logo=discord&logoColor=white" style="display: inline-block; vertical-align: middle;"/>
+  </a>
+  <a href="https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/main/figures/wechat.png" target="_blank" style="margin: 2px;">
+    <img alt="WeChat" src="https://img.shields.io/badge/WeChat-Nanbeige-brightgreen?logo=wechat&logoColor=white" style="display: inline-block; vertical-align: middle;"/>
+  </a>
+</div>
+
+
+<p align="center">
+  <a href="https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/main/report.pdf"><b>Technical Report</b>👁️</a>
+</p>
+
+# <span id="Introduction">1. Introduction</span>
+
+**Nanbeige4.3-3B** is a compact agentic model built on [Nanbeige4.2-3B](https://huggingface.co/Nanbeige/Nanbeige4.2-3B), featuring a Looped Transformer architecture with only **3B non-embedding parameters**. Spanning coding, tool use, professional office work, deep research, and reasoning, it outperforms all ≤4B baselines and leads larger 9B–15B models overall—while generalizing reliably across diverse agent harnesses and supporting a fast Non-Thinking mode for responsive local workflows.
+
+To unlock this performance at a 3B scale, we introduce **On-Policy Distillation (OPD)** from [Nanbeige4.3-33B](https://huggingface.co/Nanbeige/Nanbeige4.3-33B) between SFT and RL. By pairing dense token-level alignment with response-level reward weighting, and focusing data curation on critical, challenging, and error-prone turns where the teacher excels while the student still struggles, OPD effectively bridges the cross-scale capability gap ahead of RL refinement.
+
+<div align="center">
+<img src="figures/nanbeige43_3b_home_figure_2x4.png" width="1000" alt="Performance comparison between Nanbeige4.3-3B and open-weight baselines">
+</div>
+
+Key highlights include:
+
+- **Cross-Scale Performance at 3B**: Outperforms every ≤4B baseline across all 41 benchmarks, spanning coding, tool use, professional office work, deep research, and reasoning—while taking the overall lead over substantially larger 9B and 15B models.
+- **Breakthroughs on Hard Long-Horizon Tasks**: Unlocks reliable end-to-end problem-solving on demanding agentic benchmarks (e.g., DeepSWE, Terminal-Bench 4.1, and OfficeQA-Pro v2) where comparable and mid-sized baselines largely stall near zero.
+- **Strong Cross-Harness Generalization**: Ranks first across all evaluated benchmark–harness combinations (covering CodeBuddy Code, DeepSeek Harness, and Claude Code), ensuring reliable plug-and-play behavior across diverse local agent setups.
+- **Fast, Capable Non-Thinking Mode**: With thinking disabled (`enable_thinking=False`) for low-latency interaction, still outperforms thinking-enabled ≤4B baselines on average across 19 local, cross-industry professional work and deep research benchmarks.
+
+
+# <span id="OPD">2. On-Policy Distillation</span>
+
+Positioned between SFT and RL, our **On-Policy Distillation (OPD)** stage transfers long-horizon agentic capabilities from [Nanbeige4.3-33B](https://huggingface.co/Nanbeige/Nanbeige4.3-33B) to the 3B student through two complementary components:
+
+- **Capability-Aware Data Curation**: We slice recorded multi-turn trajectories at assistant-turn boundaries, mix thinking and non-thinking context formats (*Hybrid-Thinking Mixing*), and upsample failure-recovery cases (tool errors and repetition loops) alongside critical structural turns (planning, summarization, and completion). A judge then filters the pool to retain histories where the teacher excels while the student performs poorly, caching the teacher's reference replies in the process.
+- **Reward-Weighted OPD Objective**: Conditioned on each curated history, the student generates a fresh single-turn reply and learns from two coupled signals: dense token-level reverse-KL advantages from the frozen 33B teacher to align fine-grained decisions, and batch-normalized response weights from pairwise judging against the cached teacher reference to concentrate updates on weaker, error-prone replies.
+
+OPD yields substantial end-to-end gains across agentic domains and provides a strong initialization for subsequent RL.
+
+# <span id="Model-Performance">3. Model Performance</span>
+
+## 3.1 Main Results
+
+We compare Nanbeige4.3-3B against open-weight &le;4B and &le;15B baselines across coding, tool use, professional office work, deep research, and reasoning. Within each row, **bold** and <u>underline</u> denote the best and second-best scores, respectively.
+
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2">Benchmark</th>
+      <th>Ours</th>
+      <th colspan="3">&le;4B</th>
+      <th colspan="4">&le;15B</th>
+    </tr>
+    <tr>
+      <th>Nanbeige<br>4.3-3B<sup>1</sup></th>
+      <th>LFM3<br>1.7B</th>
+      <th>MiniCPM5<br>2B</th>
+      <th>Spark<br>X2.6-4B</th>
+      <th>Qwen3.5<br>9B</th>
+      <th>Ornith<br>1.5-9B</th>
+      <th>NeoHorse<br>1-9B</th>
+      <th>MiniCPM5<br>15B-A2.5B</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td colspan="9" style="text-align:center"><strong>Coding, Software Engineering &amp; Terminal Tasks</strong></td></tr>
+    <tr><td>Terminal-Bench 2.1</td><td><strong>68.57</strong></td><td>12.92</td><td>12.36</td><td><u>65.17</u></td><td>29.20</td><td>55.06</td><td>30.34</td><td>50.20</td></tr>
+    <tr><td>Terminal-Bench 4.1</td><td><strong>12.15</strong></td><td>0.00</td><td>0.00</td><td><u>1.52</u></td><td>0.00</td><td><u>1.52</u></td><td>0.00</td><td>0.00</td></tr>
+    <tr><td>SWE-Atlas-QnA</td><td><strong>41.10</strong></td><td>2.42</td><td>0.81</td><td>20.16</td><td>8.06</td><td><u>20.60</u></td><td>6.45</td><td>19.35</td></tr>
+    <tr><td>SWE-bench Pro</td><td><strong>67.85</strong></td><td>17.37</td><td>19.70</td><td><u>54.30</u></td><td>33.80</td><td>47.50</td><td>33.24</td><td>45.55</td></tr>
+    <tr><td>DeepSWE</td><td><strong>21.24</strong></td><td><u>0.88</u></td><td><u>0.88</u></td><td>0.00</td><td>0.00</td><td><u>0.88</u></td><td>0.00</td><td>0.00</td></tr>
+    <tr><td>NL2Repo</td><td><strong>39.11</strong></td><td>9.66</td><td>16.04</td><td><u>33.91</u></td><td>19.70</td><td>24.65</td><td>18.09</td><td>28.68</td></tr>
+    <tr><td colspan="9" style="text-align:center"><strong>Agent Skills &amp; Tool Use</strong></td></tr>
+    <tr><td>SkillsBench</td><td><strong>50.68</strong></td><td>4.18</td><td>8.84</td><td><u>34.27</u></td><td>8.37</td><td>26.39</td><td>11.98</td><td>31.43</td></tr>
+    <tr><td>Toolathlon-verified</td><td><strong>64.80</strong></td><td>1.85</td><td>4.63</td><td>30.60</td><td>26.85</td><td><u>52.78</u></td><td>28.70</td><td>25.22</td></tr>
+    <tr><td>Claw-Eval</td><td><strong>71.97</strong></td><td>45.86</td><td>30.57</td><td><u>60.51</u></td><td>47.10</td><td>46.50</td><td>47.77</td><td>54.14</td></tr>
+    <tr><td>AutomationBench</td><td><strong>57.17</strong></td><td>11.83</td><td>0.40</td><td><u>33.67</u></td><td>6.87</td><td>7.05</td><td>4.17</td><td>24.67</td></tr>
+    <tr><td>EnterpriseOps-Gym</td><td><strong>43.20</strong></td><td>19.57</td><td>14.95</td><td><u>34.36</u></td><td>27.73</td><td>29.89</td><td>31.28</td><td>31.12</td></tr>
+    <tr><td>ALE-CLI v1.1</td><td><strong>10.30</strong></td><td>0.00</td><td>1.28</td><td>2.56</td><td>1.28</td><td>3.85</td><td>2.56</td><td><u>6.41</u></td></tr>
+    <tr><td>DeepPlanning</td><td><strong>35.80</strong></td><td>12.08</td><td>15.83</td><td>28.54</td><td>23.13</td><td><u>32.50</u></td><td>22.29</td><td>21.67</td></tr>
+    <tr><td>YC-Bench</td><td><strong>107.20</strong></td><td>11.59</td><td>2.17</td><td><u>27.79</u></td><td>0.00</td><td>26.64</td><td>26.60</td><td>0.00</td></tr>
+    <tr><td colspan="9" style="text-align:center"><strong>Professional Work, Office Tasks</strong></td></tr>
+    <tr><td>WorkBuddy-Bench</td><td><strong>52.19</strong></td><td>21.47</td><td>33.13</td><td>49.93</td><td>32.40</td><td>23.46</td><td>38.22</td><td><u>52.07</u></td></tr>
+    <tr><td>WorkspaceBench Lite</td><td><strong>58.17</strong></td><td>24.09</td><td>22.16</td><td>34.14</td><td>38.66</td><td><u>45.98</u></td><td>38.06</td><td>28.75</td></tr>
+    <tr><td>BankerToolBench</td><td><strong>41.10</strong></td><td>4.72</td><td>15.64</td><td>29.84</td><td>16.74</td><td>5.02</td><td>13.66</td><td><u>34.66</u></td></tr>
+    <tr><td>OfficeQA-Pro v2</td><td><strong>25.56</strong></td><td>0.00</td><td>0.00</td><td>1.11</td><td>1.11</td><td>0.00</td><td>2.22</td><td><u>3.33</u></td></tr>
+    <tr><td>SpreadsheetBench v2</td><td><strong>19.70</strong></td><td>0.00</td><td>1.87</td><td><u>10.59</u></td><td>0.93</td><td>3.12</td><td>0.31</td><td>9.66</td></tr>
+    <tr><td>GDPval</td><td><u>71.37</u></td><td>37.87</td><td>65.96</td><td>70.38</td><td>55.27</td><td>20.39</td><td>58.54</td><td><strong>74.50</strong></td></tr>
+    <tr><td>JobBench</td><td><strong>16.35</strong></td><td>0.52</td><td>1.52</td><td><u>11.61</u></td><td>2.16</td><td>8.13</td><td>2.62</td><td>7.67</td></tr>
+    <tr><td>JobBench-easy</td><td><strong>50.53</strong></td><td>14.51</td><td>22.84</td><td><u>45.47</u></td><td>19.41</td><td>43.74</td><td>24.66</td><td>42.24</td></tr>
+    <tr><td>APEX-Agents v1.1</td><td><strong>20.80</strong></td><td>5.69</td><td>2.92</td><td><u>15.42</u></td><td>8.33</td><td>12.08</td><td>6.25</td><td>4.17</td></tr>
+    <tr><td>FinFIRST</td><td><strong>50.79</strong></td><td>0.00</td><td>1.41</td><td><u>32.55</u></td><td>1.28</td><td>1.22</td><td>1.38</td><td>19.20</td></tr>
+    <tr><td>HarveyLAB</td><td><strong>10.16</strong></td><td>0.00</td><td>0.00</td><td><u>4.87</u></td><td>2.25</td><td>0.00</td><td>1.47</td><td>3.41</td></tr>
+    <tr><td colspan="9" style="text-align:center"><strong>Web Search &amp; Deep Research</strong></td></tr>
+    <tr><td>DRACO</td><td><strong>64.22</strong></td><td>22.18</td><td>14.21</td><td>44.33</td><td>29.51</td><td>18.07</td><td><u>46.94</u></td><td>46.39</td></tr>
+    <tr><td>BrowseComp-ZH</td><td><strong>54.76</strong></td><td>15.84</td><td>23.80</td><td>39.18</td><td>42.27</td><td>38.34</td><td>48.74</td><td><u>49.57</u></td></tr>
+    <tr><td>BrowseComp</td><td><strong>48.83</strong></td><td>13.58</td><td>22.68</td><td><u>41.30</u></td><td>27.77</td><td>20.67</td><td>33.68</td><td>34.77</td></tr>
+    <tr><td>xbench-DeepSearch-2510</td><td><strong>50.62</strong></td><td>18.81</td><td>26.51</td><td>34.48</td><td>30.09</td><td>29.08</td><td>37.67</td><td><u>39.27</u></td></tr>
+    <tr><td>HLE w/ search</td><td><strong>44.41</strong></td><td>19.17</td><td>21.92</td><td>26.43</td><td>31.12</td><td>30.89</td><td>33.09</td><td><u>34.58</u></td></tr>
+    <tr><td>DeepResearchBench II</td><td><strong>40.48</strong></td><td>18.72</td><td>14.70</td><td>32.53</td><td>30.38</td><td>36.78</td><td>28.38</td><td><u>39.54</u></td></tr>
+    <tr><td>ResearchRubrics</td><td><strong>55.63</strong></td><td>30.07</td><td>23.85</td><td>45.73</td><td>43.92</td><td><u>53.08</u></td><td>44.86</td><td>51.48</td></tr>
+    <tr><td>FrontierFinance</td><td><strong>49.40</strong></td><td>9.99</td><td>14.22</td><td>35.94</td><td>27.60</td><td>23.70</td><td>30.47</td><td><u>44.58</u></td></tr>
+    <tr><td colspan="9" style="text-align:center"><strong>Knowledge &amp; Reasoning</strong></td></tr>
+    <tr><td>GPQA Diamond</td><td><strong>89.40</strong></td><td>63.37</td><td>70.20</td><td>77.10</td><td>81.70</td><td>86.40</td><td>83.76</td><td><u>86.87</u></td></tr>
+    <tr><td>AIME 2026</td><td><u>95.08</u></td><td>68.33</td><td>86.50</td><td>89.30</td><td>88.20</td><td>80.92</td><td>90.85</td><td><strong>95.20</strong></td></tr>
+    <tr><td>HMMT</td><td><u>82.81</u></td><td>42.42</td><td>63.80</td><td>81.30</td><td>70.80</td><td>65.15</td><td>60.60</td><td><strong>84.85</strong></td></tr>
+    <tr><td>IMO</td><td><u>75.94</u></td><td>53.23</td><td>56.68</td><td>75.20</td><td>69.50</td><td>70.70</td><td>67.04</td><td><strong>79.50</strong></td></tr>
+    <tr><td>LiveCodeBench v6</td><td><u>80.15</u></td><td>73.46</td><td>69.10</td><td>78.90</td><td>69.29</td><td>47.43</td><td>65.14</td><td><strong>88.55</strong></td></tr>
+    <tr><td>SciCode</td><td><strong>42.61</strong></td><td>26.84</td><td>24.31</td><td>26.30</td><td>32.70</td><td>28.82</td><td>32.23</td><td><u>39.58</u></td></tr>
+    <tr><td>AA-LCR</td><td><strong>79.12</strong></td><td>52.83</td><td>59.44</td><td>67.30</td><td>70.28</td><td>65.94</td><td>66.20</td><td><u>72.25</u></td></tr>
+    <tr><td>MLCR</td><td><u>72.68</u></td><td>38.05</td><td>34.63</td><td>69.27</td><td><strong>73.17</strong></td><td>56.10</td><td>68.29</td><td>62.44</td></tr>
+    <tr><td colspan="9" style="text-align:center"><strong>Average</strong></td></tr>
+    <tr><td><small>Avg.<sup>2</sup></small></td><td><strong>50.67</strong></td><td>20.36</td><td>23.01</td><td><u>39.25</u></td><td>30.72</td><td>31.61</td><td>31.56</td><td>39.19</td></tr>
+    
+  </tbody>
+</table>
+
+
+<small>
+<sup>1</sup> Evaluated in thinking mode with <code>preserve_thinking=true</code> in the chat template.<br>
+<sup>2</sup> Average excludes YC-Bench, which is reported in USD rather than percentage.<br>
+</small>
+
+With only 3B non-embedding parameters, Nanbeige4.3-3B outperforms all &le;4B baselines across the board and takes the overall lead over substantially larger 9B and 15B models.
+
+## 3.2 Performance across Diverse Harnesses
+
+We evaluate Nanbeige4.3-3B alongside larger baselines across diverse agent harnesses covering office work, web search, and deep research. Within each row, **bold** and <u>underline</u> denote the best and second-best scores, respectively.
+
+<table>
+  <thead>
+    <tr>
+      <th>Benchmark</th>
+      <th>Harness</th>
+      <th>Nanbeige4.3-3B</th>
+      <th>Spark-X2.6-4B</th>
+      <th>Qwen3.5-9B</th>
+      <th>MiniCPM5-15B-A2.5B</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="4"><strong>JobBench</strong></td>
+      <td>CodeBuddy Code</td><td><strong>14.93</strong></td><td><u>8.26</u></td><td>1.23</td><td>5.99</td>
+    </tr>
+    <tr><td>DeepSeek Harness</td><td><strong>12.30</strong></td><td>8.20</td><td>1.68</td><td><u>9.84</u></td></tr>
+    <tr><td>Claude Code</td><td><strong>16.35</strong></td><td><u>11.61</u></td><td>2.16</td><td>7.67</td></tr>
+    <tr><td><em>Avg.</em></td><td><strong>14.53</strong></td><td><u>9.36</u></td><td>1.69</td><td>7.83</td></tr>
+    <tr>
+      <td rowspan="4"><strong>BrowseComp</strong></td>
+      <td>CodeBuddy Code</td><td><strong>45.39</strong></td><td><u>31.53</u></td><td>15.57</td><td>30.86</td>
+    </tr>
+    <tr><td>DeepSeek Harness</td><td><strong>50.40</strong></td><td>31.40</td><td>26.09</td><td><u>34.52</u></td></tr>
+    <tr><td>Claude Code</td><td><strong>48.83</strong></td><td><u>41.30</u></td><td>27.77</td><td>34.77</td></tr>
+    <tr><td><em>Avg.</em></td><td><strong>48.21</strong></td><td><u>34.74</u></td><td>23.14</td><td>33.38</td></tr>
+    <tr>
+      <td rowspan="4"><strong>DRACO</strong></td>
+      <td>CodeBuddy Code</td><td><strong>57.60</strong></td><td><u>50.18</u></td><td>28.32</td><td>42.58</td>
+    </tr>
+    <tr><td>DeepSeek Harness</td><td><strong>61.54</strong></td><td>51.83</td><td>31.09</td><td><u>55.64</u></td></tr>
+    <tr><td>Claude Code</td><td><strong>64.22</strong></td><td>44.33</td><td>29.51</td><td><u>46.39</u></td></tr>
+    <tr><td><em>Avg.</em></td><td><strong>61.12</strong></td><td><u>48.78</u></td><td>29.64</td><td>48.20</td></tr>
+  </tbody>
+</table>
+
+Nanbeige4.3-3B ranks first across every benchmark–harness combination, delivering consistently strong performance across diverse agent harnesses for local deployment.
+
+## 3.3 Performance in Non-Thinking Mode
+
+Nanbeige4.3-3B supports a fast non-thinking mode (`enable_thinking=False`) that skips explicit reasoning traces to generate tool calls and responses directly. Below, we compare Nanbeige4.3-3B (**Non-Thinking**) against &le;4B **Thinking** baselines across professional work and deep research tasks. Nanbeige4.3-3B (**Thinking**) scores are shown in *italics* for reference and excluded from ranking; among the remaining columns, **bold** and <u>underline</u> denote the best and second-best scores.
+
+<table>
+  <thead>
+    <tr>
+      <th rowspan="3">Benchmark</th>
+      <th colspan="2">Ours</th>
+      <th colspan="3">Baselines (&le;4B)</th>
+    </tr>
+    <tr>
+      <th>Nanbeige4.3-3B</th>
+      <th>Nanbeige4.3-3B</th>
+      <th>LFM3-1.7B</th>
+      <th>MiniCPM5-2B</th>
+      <th>Spark-X2.6-4B</th>
+    </tr>
+    <tr>
+      <th><em>Thinking (Ref.)</em></th>
+      <th>Non-Thinking</th>
+      <th>Thinking</th>
+      <th>Thinking</th>
+      <th>Thinking</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td colspan="6" style="text-align:center"><strong>Professional Work, Office Tasks</strong></td></tr>
+    <tr><td>WorkspaceBench Lite</td><td><em>58.17</em></td><td><strong>50.41</strong></td><td>24.09</td><td>22.16</td><td><u>34.14</u></td></tr>
+    <tr><td>BankerToolBench</td><td><em>41.10</em></td><td><strong>34.52</strong></td><td>4.72</td><td>15.64</td><td><u>29.84</u></td></tr>
+    <tr><td>WorkBuddy-Bench</td><td><em>52.19</em></td><td>30.89</td><td>21.47</td><td><u>33.13</u></td><td><strong>49.93</strong></td></tr>
+    <tr><td>OfficeQA-Pro v2</td><td><em>25.56</em></td><td><strong>6.67</strong></td><td>0.00</td><td>0.00</td><td><u>1.11</u></td></tr>
+    <tr><td>SpreadsheetBench v2</td><td><em>19.70</em></td><td><strong>11.84</strong></td><td>0.00</td><td>1.87</td><td><u>10.59</u></td></tr>
+    <tr><td>GDPval</td><td><em>71.37</em></td><td>62.35</td><td>37.87</td><td><u>65.96</u></td><td><strong>70.38</strong></td></tr>
+    <tr><td>JobBench</td><td><em>16.35</em></td><td><u>9.19</u></td><td>0.52</td><td>1.52</td><td><strong>11.61</strong></td></tr>
+    <tr><td>JobBench-easy</td><td><em>50.53</em></td><td><u>42.96</u></td><td>14.51</td><td>22.84</td><td><strong>45.47</strong></td></tr>
+    <tr><td>APEX-Agents v1.1</td><td><em>20.80</em></td><td><u>5.83</u></td><td>5.69</td><td>2.92</td><td><strong>15.42</strong></td></tr>
+    <tr><td>FinFIRST</td><td><em>50.79</em></td><td><u>28.89</u></td><td>0.00</td><td>1.41</td><td><strong>32.55</strong></td></tr>
+    <tr><td>HarveyLAB</td><td><em>10.16</em></td><td><strong>7.07</strong></td><td>0.00</td><td>0.00</td><td><u>4.87</u></td></tr>
+    <tr><td colspan="6" style="text-align:center"><strong>Web Search &amp; Deep Research</strong></td></tr>
+    <tr><td>DRACO</td><td><em>64.22</em></td><td><strong>60.10</strong></td><td>22.18</td><td>14.21</td><td><u>44.33</u></td></tr>
+    <tr><td>BrowseComp-ZH</td><td><em>54.76</em></td><td><strong>41.81</strong></td><td>15.84</td><td>23.80</td><td><u>39.18</u></td></tr>
+    <tr><td>BrowseComp</td><td><em>48.83</em></td><td><u>37.07</u></td><td>13.58</td><td>22.68</td><td><strong>41.30</strong></td></tr>
+    <tr><td>xbench-DeepSearch-2510</td><td><em>50.62</em></td><td><strong>36.62</strong></td><td>18.81</td><td>26.51</td><td><u>34.48</u></td></tr>
+    <tr><td>HLE w/ search</td><td><em>44.41</em></td><td><strong>26.93</strong></td><td>19.17</td><td>21.92</td><td><u>26.43</u></td></tr>
+    <tr><td>DeepResearchBench II</td><td><em>40.48</em></td><td><strong>40.66</strong></td><td>18.72</td><td>14.70</td><td><u>32.53</u></td></tr>
+    <tr><td>ResearchRubrics</td><td><em>55.63</em></td><td><strong>48.57</strong></td><td>30.07</td><td>23.85</td><td><u>45.73</u></td></tr>
+    <tr><td>FrontierFinance</td><td><em>49.40</em></td><td><strong>43.85</strong></td><td>9.99</td><td>14.22</td><td><u>35.94</u></td></tr>
+    <tr><td colspan="6" style="text-align:center"><strong>Average</strong></td></tr>
+    <tr><td><em>Avg.</em></td><td><em>43.42</em></td><td><strong>32.96</strong></td><td>13.54</td><td>17.33</td><td><u>31.89</u></td></tr>
+  </tbody>
+</table>
+
+Without explicit thinking traces, Nanbeige4.3-3B still outperforms all &le;4B thinking-enabled baselines on average, making it well suited for latency-sensitive interactive workflows.
+
+# <span id="Quickstart">4. Quickstart</span>
+
+The tokenizer provides a configurable chat template for reasoning and tool-use scenarios:
+
+- `enable_thinking` controls whether the model generates reasoning for the current response. It is enabled (`True`) by default; set it to `False` for fast non-thinking mode.
+- `preserve_thinking` controls whether reasoning from previous assistant turns is retained in a multi-turn conversation. We recommend `False` for general chat and question answering, and `True` for multi-turn tool use, office tasks, and code-agent workflows.
+- Passing `tools` enables the tool-use template. We recommend `tool_call_format="xml"` for the best tool-calling performance; `json` is also supported for compatibility.
+
+The model supports a context length of up to **524,288 tokens (512K)**.
+
+We recommend adjusting the inference settings per the target scenario:
+
+| Scenario | Temperature | Top_p | Max New Tokens |
+|---|---:|---:|---:|
+| Agentic and tool-use tasks | 1.0 | 0.95 | 65,536 |
+| Reasoning and chat tasks | 0.6 | 0.95 | 131,072 |
+
+You can run the model with Transformers, SGLang, or vLLM:
+
+## Transformers
+
+```python
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+model_id = "Nanbeige/Nanbeige4.3-3B"
+
+tokenizer = AutoTokenizer.from_pretrained(
+    model_id,
+    use_fast=False,
+    trust_remote_code=True,
+)
+model = AutoModelForCausalLM.from_pretrained(
+    model_id,
+    torch_dtype="auto",
+    device_map="auto",
+    trust_remote_code=True,
+)
+
+messages = [
+    {"role": "user", "content": "Which number is bigger, 9.11 or 9.8?"}
+]
+inputs = tokenizer.apply_chat_template(
+    messages,
+    add_generation_prompt=True,
+    enable_thinking=True,  # Set to False for fast non-thinking mode
+    return_tensors="pt",
+).to(model.device)
+
+output_ids = model.generate(
+    inputs,
+    max_new_tokens=131072,
+    temperature=0.6,
+    top_p=0.95,
+    top_k=20,
+)
+response = tokenizer.decode(
+    output_ids[0][inputs.shape[-1]:],
+    skip_special_tokens=True,
+)
+print(response)
+```
+
+## SGLang
+
+
+```bash
+MODEL_PATH=Nanbeige/Nanbeige4.3-3B
+python -m sglang.launch_server \
+    --model-path ${MODEL_PATH} \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --tp-size 1 \
+    --mem-fraction-static 0.8 \
+    --reasoning-parser qwen3 \
+    --tool-call-parser qwen3_coder
+```
+
+## vLLM
+
+
+```bash
+MODEL_PATH=Nanbeige/Nanbeige4.3-3B
+vllm serve ${MODEL_PATH} \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --tensor-parallel-size 1 \
+    --gpu-memory-utilization 0.8 \
+    --enable-auto-tool-choice \
+    --reasoning-parser qwen3 \
+    --tool-call-parser qwen3_coder
+```
+
+## GGUF
+
+For quantized GGUF weights and local deployment instructions (e.g., Ollama, llama.cpp, Unsloth, and LM Studio), please refer to [Nanbeige/Nanbeige4.3-3B-GGUF](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF).
+
+# <span id="Contact">5. Contact</span>
+
+For questions or feedback, please join [Discord](https://discord.gg/H6pNjbt8Ad) or contact us at nanbeige@kanzhun.com. For business inquiries, please submit your request through the [Google Form](https://forms.gle/HMSqwCx2oQB3Q1MUA) or [Feishu Form](https://my.feishu.cn/share/base/form/shrcn3QJSh2NWh5fjzYJ0DE8Jpe).
+
+# <span id="Citation">6. Citation</span>
+
+If you find our model useful or would like to use it in your own work, please cite this project:
+
+```bibtex
+@misc{nanbeige43_3b_2026,
+      title        = {Nanbeige4.3-3B},
+      author       = {Nanbeige Team},
+      year         = {2026},
+      publisher    = {Hugging Face},
+      howpublished = {\url{https://huggingface.co/Nanbeige/Nanbeige4.3-3B}}
+}
+```usage: probe_gguf.py [-h] [--url URL] [--file FILE] [--full] [--find FIND]
+                     [--raw REPO PATH]
+                     [repos ...]
+probe_gguf.py: error: give a repository (owner/name), --url or --find
+
+
+== hub search: SmolSwarm-9B ==
+HuggingFaceSwarms/SmolSwarm-9B                           1468 dl  no gguf (safetensors)
+HuggingFaceSwarms/SmolSwarm-9B-GGUF                     25198 dl  10 gguf (SmolSwarm-9B-BF16.gguf 16.7G, SmolSwarm-9B-Mixed-Q4_K_XL.gguf 5.6G, SmolSwarm-9B-Mixed-Q5_K_XL.gguf 6.3G, SmolSwarm-9B-Mixed-Q6_K_XL.gguf 8.2G, SmolSwarm-9B-Mixed-Q8_K_XL.gguf 12.1G, SmolSwarm-9B-Q4_K_M.gguf 5.3G)
+prithivMLmods/SmolSwarm-9B-GGUF                          3376 dl  30 gguf (SmolSwarm-9B.BF16.gguf 17.1G, SmolSwarm-9B.IQ2_M.gguf 3.6G, SmolSwarm-9B.IQ2_S.gguf 3.4G, SmolSwarm-9B.IQ2_XS.gguf 3.3G, SmolSwarm-9B.IQ2_XXS.gguf 3.1G, SmolSwarm-9B.IQ3_M.gguf 4.3G)
+bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF            4679 dl  23 gguf (HuggingFaceSwarms_SmolSwarm-9B-IQ2_M.gguf 3.3G, HuggingFaceSwarms_SmolSwarm-9B-IQ3_M.gguf 4.5G, HuggingFaceSwarms_SmolSwarm-9B-IQ3_XS.gguf 4.0G, HuggingFaceSwarms_SmolSwarm-9B-IQ3_XXS.gguf 3.9G, HuggingFaceSwarms_SmolSwarm-9B-IQ4_NL.gguf 5.4G, HuggingFaceSwarms_SmolSwarm-9B-IQ4_XS.gguf 4.9G)
+mradermacher/SmolSwarm-9B-i1-GGUF                        4870 dl  25 gguf (SmolSwarm-9B.i1-IQ1_M.gguf 2.8G, SmolSwarm-9B.i1-IQ1_S.gguf 2.7G, SmolSwarm-9B.i1-IQ2_M.gguf 3.5G, SmolSwarm-9B.i1-IQ2_S.gguf 3.3G, SmolSwarm-9B.i1-IQ2_XS.gguf 3.2G, SmolSwarm-9B.i1-IQ2_XXS.gguf 3.0G)
+aerless-ai/SmolSwarm-9B-heretic                            40 dl  no gguf (safetensors)
+lewtun/SmolSwarm-9B-SFT-smoke                              39 dl  no gguf (safetensors)
+lewtun/SmolSwarm-9B-SFT                                    24 dl  no gguf (safetensors)
+mradermacher/SmolSwarm-9B-GGUF                           2699 dl  12 gguf (SmolSwarm-9B.IQ4_XS.gguf 4.9G, SmolSwarm-9B.Q2_K.gguf 3.7G, SmolSwarm-9B.Q3_K_L.gguf 4.7G, SmolSwarm-9B.Q3_K_M.gguf 4.4G, SmolSwarm-9B.Q3_K_S.gguf 4.0G, SmolSwarm-9B.Q4_K_M.gguf 5.3G)
+IteraCompute/SmolSwarm-9B-NVFP4                            49 dl  no gguf (safetensors)
+IteraCompute/SmolSwarm-9B-MXFP4                            41 dl  no gguf (safetensors)
+theostuder/SmolSwarm-9B-oQ4h                               70 dl  no gguf (safetensors)
+ggufvault/SmolSwarm-9B-GGUF                               729 dl  3 gguf (SmolSwarm-9B-Q4_K_M.gguf 6.0G, SmolSwarm-9B-Q5_K_M.gguf 6.6G, SmolSwarm-9B-Q6_K.gguf 7.3G)
+ggufvault/SmolSwarm-9B-i1-GGUF                            627 dl  1 gguf (SmolSwarm-9B.i1-IQ4_XS.gguf 5.7G)
+IteraCompute/SmolSwarm-9B-FP8                              28 dl  no gguf (safetensors)
+aerless-ai/SmolSwarm-9B-heretic-GGUF                      327 dl  2 gguf (SmolSwarm-9B-heretic-Q4_K_M.gguf 5.3G, SmolSwarm-9B-heretic-Q5_K_M.gguf 6.0G)
+OSMIA1/OPO-IA-SmolSwarm-9B                                  0 dl  no gguf (safetensors)
+AEUPH/jinxai-smolswarm-9b-btc158-ternary-v1                 0 dl  no gguf (safetensors)
+AEUPH/jinxai-smolswarm-9b-nc5-unclamped-edge                0 dl  no gguf (safetensors)
