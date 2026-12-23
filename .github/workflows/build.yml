@@ -152,8 +152,7 @@ jobs:
   convert:
     name: convert Ornith-1.5-9B
     needs: compile
-    if: ${{ inputs.which != '3b' }}
-    if: ${{ inputs.no_package != true }}
+    if: ${{ inputs.no_package != true && inputs.which != '3b' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
